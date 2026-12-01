@@ -178,7 +178,7 @@ if (cmd === "video") {
     if (plan) {
       // The clip is recorded at the viewport's own size (Playwright's default shrinks it to
       // fit 800x800), and the page is painted at `scale` so every still is sharp enough for
-      // the edit to push in on. The raw recording lands in a directory of our own and is
+      // a film to push in on. The raw recording lands in a directory of our own and is
       // saved to the caller's path once the page closes.
       videoDir = fs.mkdtempSync(path.join(os.tmpdir(), "keel-browser-video-"));
       context = await browser.newContext({
@@ -378,7 +378,7 @@ async function record(page, context, t0) {
 }
 
 // One step. Returns the box of the element it acted on, measured just before it acted, which
-// is where the edit draws the pointer.
+// is where a film draws the pointer.
 async function act(page, s, row) {
   const el = s.selector ? page.locator(s.selector).first() : null;
   let at = null;

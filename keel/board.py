@@ -872,7 +872,8 @@ class Board:
         if not title:
             raise Refused("a card needs a title")
         authority.refuse_create(space, options, actor, self.builder, repo=repo,
-                                scope=None if self.superuser else self.builds)
+                                scope=None if self.superuser else self.builds,
+                                bypass=self.bypass)
         granted = sorted(set(HIS_AT_CREATE) & set(options or {}))
         if granted and actor != "human":
             raise Refused(f"options.{granted[0]} is the owner's to set (with their token), not {actor}'s")
@@ -882,6 +883,8 @@ class Board:
         for ref in (parent, from_card):
             if ref is not None:
                 self._row(ref)
+        authority.refuse_work_source(actor, space, parent,
+                                     self._row(from_card)["space"] if from_card else None)
         if parent is not None:
             self._refuse_tracking_parent(parent)
             self._refuse_other_space(parent, space)
@@ -1491,7 +1494,7 @@ class Board:
                 self._refuse_browser(row["space"], fields.get("repo", row["repo"]),
                                      merge_options(json.loads(row["options"] or "{}"), fields.get("options") or {}))
             if mend is None:
-                authority.refuse_set(row, fields, actor, self.builder)
+                authority.refuse_set(row, fields, actor, self.builder, bypass=self.bypass)
             else:
                 repair.refuse_repair_set(row, fields, mend.get("facts") or {})
             update = self._link_fields(card_id, fields)
@@ -2258,7 +2261,7 @@ class Board:
         if mark == "merged-end" and actor != "drain":
             raise Refused("--mark merged-end is the drain's end of a merged card's idle house")
         with self.tx():
-            authority.refuse_note(self._row(card_id), actor, self.builder)
+            authority.refuse_note(self._row(card_id), actor, self.builder, bypass=self.bypass, mark=mark)
             return self.record_event(card_id, "note", actor, text=text, data=data)
 
     def mark(self, card_id: str, data: dict, actor: str) -> int:

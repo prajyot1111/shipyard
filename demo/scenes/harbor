@@ -124,8 +124,8 @@ def mic(source: Path, out: Path) -> dict:
     """His recorded line as Chromium's fake microphone wants it: 16-bit PCM, a little
     silence before (his takes start on the first sample) and after (the device loops the
     file, so the hold ends inside silence), and lifted to a speaking level, since the takes
-    sit near -38 dB and the recogniser hears a whisper badly. Only for the mic: the edit
-    cleans his lines for the video on its own."""
+    sit near -38 dB and the recogniser hears a whisper badly. Only for the mic: a film
+    cleans his lines for its soundtrack on its own."""
     import numpy as np  # noqa: PLC0415 - .venv-voice
     import soundfile as sf  # noqa: PLC0415
     data, rate = sf.read(str(source), dtype="float32", always_2d=True)

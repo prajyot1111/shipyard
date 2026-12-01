@@ -7,6 +7,7 @@ test per promise, through its public seam."""
 import json
 import os
 import pwd
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -86,6 +87,16 @@ class InAppTest(unittest.TestCase):
             self.assertIn(words, said)
         # c-678: auto mode is the Guide builder, which installs nothing and changes no setting
         self.assertIn("Installing software on this computer", said)
+
+    def test_it_runs_the_house_guard_and_denies_the_never_rules(self):
+        """c-813: the house guard with no card (its card-free part), and the deny rules that
+        hold if that hook fails open: the full-ref pushes and a visibility change."""
+        made = console.settings(self.cfg)
+        commands = [entry["command"] for group in made["hooks"]["PreToolUse"] for entry in group["hooks"]]
+        self.assertIn(shlex.join([sys.executable, str(ROOT / "bin" / "keel-house-guard")]), commands)
+        for rule in ("Bash(*git*push*refs/heads/main*)", "Bash(*gh*repo*edit*visibility*)",
+                     "Bash(*gh*api*visibility*)", "Bash(*gh*api*private*)", "Bash(pkill*)", "Bash(killall*)"):
+            self.assertIn(rule, made["permissions"]["deny"])
 
     def test_the_guard_keeps_bosun_out_of_every_repo_the_install_copied(self):
         """c-678: Bosun reads the user's repos to draft their CLAUDE.md, and never edits them.

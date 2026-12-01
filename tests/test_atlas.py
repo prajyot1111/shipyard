@@ -52,7 +52,6 @@ from pathlib import Path
 
 from keel import actions, atlas, cli, packs, settings
 from tests import owner_words
-from tests.helpers import left_out
 
 ROOT = Path(__file__).resolve().parent.parent
 ATLAS = ROOT / "docs" / "atlas"
@@ -152,7 +151,7 @@ class PathsTest(AtlasCase):
                 text = span.rstrip("/")
                 if not text or not looks_like_a_path(text, dirs, files):
                     continue
-                if not (ROOT / text).exists() and not left_out(text):
+                if not (ROOT / text).exists():
                     broken.append(f"{path.name}: `{span}`")
         self.assertEqual(broken, [], f"paths the Atlas names that do not exist: {broken}")
 

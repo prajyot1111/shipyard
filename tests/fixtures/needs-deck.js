@@ -143,6 +143,20 @@ const links = (node) => deck.all(node, (n) => n.tagName === 'A').map((n) => n.ge
   check('now: its row says so too', body(K).textContent.indexOf('almanac not fetched yet') >= 0);
 })();
 
+/* A segment shows only on its own space's side; one naming no space shows on both (c-820) */
+(function () {
+  const seg = (name, space) => ({ name: name, space: space, summary: { tiles: [], notes: [] }, fetched: true });
+  const K = page('segments', rows(), [], { segments: [seg('leave', 'work'), seg('tides', 'personal'), seg('old', null)] });
+  check('segments: personal does not draw the work one', body(K).textContent.indexOf('leave') < 0);
+  K.App.space = 'work';
+  check('segments: work keeps only its own and the unnamed', K.spaceSegments().map((s) => s.name).join() === 'leave,old');
+  K.App.data.segments = [seg('leave', 'work')];
+  K.App.view = 'now';
+  check('dock: the Segments tab on its own side', K.dockKeys().indexOf('segments') >= 0);
+  K.App.space = 'personal';
+  check('dock: none on a side with no segment of its own', K.dockKeys().indexOf('segments') < 0);
+})();
+
 /* Cards: a space with no repo, and an empty space said as such */
 (function () {
   const K = page('cards', rows([['spaces', 'personal', { repos: not('no repo is cloned for personal yet', 'repos') }]]));

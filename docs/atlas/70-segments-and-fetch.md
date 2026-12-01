@@ -233,6 +233,14 @@ page draws its card with its name and those words, the Now page's segments row a
 deck segments` say the same, and readiness counts it as installed, so the Segments page
 never says "No segment is installed" over a segments folder that holds one. A directory
 with neither a summary nor a fetcher is still not listed.
+**Each segment shows on its own space's side** (c-820): its entry carries `space`, the one
+its `segment.md` names (`segmentspec.space_of`), and the page's `K.spaceSegments` draws it
+on the Segments page and the Now row only while that space is open. A segment whose
+`segment.md` is missing or names no space this config has gets `space: null` and shows on
+both sides, as doctor reports it. On a side whose segments are all another space's, the
+Segments view is not listed at all, in the rail, the dock or More (`listed`), and opened
+by its link it says "no segment on this side". `keel deck segments --space <s>` keeps that
+space's rows and the null ones; without `--space`, and on the data routes, every segment.
 The Segments route draws one card per segment; `GET /segments/<name>/app/...`
 serves the segment's own app, with path traversal refused. A segment app is static files
 and nothing else, so it can be written by anyone and reviewed by reading it. Its shell

@@ -81,6 +81,69 @@ NOT_JSON = "#!{python}\nprint('allowed, probably')\n"
 SLOW = "#!{python}\nimport time\ntime.sleep(60)\n"
 
 
+class NeverTest(unittest.TestCase):
+    """c-813: the card-free part, which Bosun and Harbor run too (no card on the line)."""
+
+    def hook(self, command: str, cwd: str | None = None) -> subprocess.CompletedProcess:
+        body = json.dumps({"tool_name": "Bash", "tool_input": {"command": command}, "cwd": cwd})
+        return subprocess.run([str(GUARD)], input=body, capture_output=True, text=True, timeout=30)
+
+    def test_a_kill_by_pattern_is_refused_and_a_kill_by_pid_is_not(self):
+        for command in ("pkill -f x", "killall Dock", "kill $(pgrep -f x)", "kill `pgrep x`",
+                        "pgrep -f x | xargs kill", 'for p in a b; do pkill -f "$p"; done',
+                        "kill -9 $(pgrep -f x) -0", "case 1 in 1) pkill -f x;; esac",
+                        "bash <<EOF\npkill -f claude\nEOF", 'echo "it\'s $(pkill -f claude)"',
+                        "echo \\' $(pkill -f claude) \\'",
+                        # a quote that spans heredoc lines, and `\\\\` before a live quote
+                        "cat <<EOF\ndon't\nEOF\npkill -f x\ncat <<EOF\n'\nEOF", 'echo \\\\" \' $(pkill -f x) \' "',
+                        # the worst reading wins: blanked alone, `\\"` closes the quote
+                        'git commit -m "fix the \\"pkill\\" rule"',
+                        'echo \\\\" \\" \' $(pkill -f x) \' "',          # `\\\\` is one backslash
+                        # every line is read as commands, a heredoc's body too (his decision)
+                        "git commit -F - <<'EOF'\nc-813: `pkill` and `killall` are refused\nEOF"):
+            with self.subTest(command=command):
+                done = self.hook(command)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("kill <pid>", done.stderr)
+        for command in ("kill 123", "kill -0 123", "pgrep -f x && kill 4242 2>/dev/null",
+                        "grep -nE 'pgrep|pkill|killall' bin/",                       # a mention
+                        "git commit -m 'c-813: refuse `pkill` as a command'"):
+            with self.subTest(command=command):
+                self.assertEqual(self.hook(command).returncode, 0)
+
+    def test_a_push_to_main_is_refused_with_no_card(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess.run(["git", "init", "-q", tmp], check=True)
+            done = self.hook("git push origin HEAD:refs/heads/main", cwd=tmp)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("main, master or next", done.stderr)
+
+    def test_a_push_reads_its_cwd_and_every_directory_a_cd_names(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            on_main, other = Path(tmp) / "a", Path(tmp) / "b"
+            for repo, branch in ((on_main, "main"), (other, "feature/x")):
+                subprocess.run(["git", "init", "-q", "-b", branch, str(repo)], check=True)
+                subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@x",
+                                "commit", "-q", "--allow-empty", "-m", "m"], check=True)
+            # the second `cd` never runs, and the guard does not guess that
+            for command, cwd in ((f"cd {on_main} && git push origin HEAD", other),
+                                 (f"true || cd {other}; git push origin HEAD", on_main)):
+                with self.subTest(command=command):
+                    done = self.hook(command, cwd=str(cwd))
+                    self.assertEqual(done.returncode, 2)
+                    self.assertIn("main, master or next", done.stderr)
+
+    def test_a_visibility_change_is_refused_and_looking_is_not(self):
+        for command in ("gh repo edit o/r --visibility public",
+                        "gh api -X PATCH repos/o/r -f private=false",
+                        "gh api -X PATCH repos/o/r --input /tmp/p.json", "gh api graphql --input f"):
+            with self.subTest(command=command):
+                done = self.hook(command)
+                self.assertEqual(done.returncode, 2)
+                self.assertIn("gh repo view", done.stderr)
+        self.assertEqual(self.hook("gh repo view o/r --json visibility").returncode, 0)
+
+
 def load_hook():
     loader = importlib.machinery.SourceFileLoader("keel_house_guard_pack", str(GUARD))
     spec = importlib.util.spec_from_loader(loader.name, loader)

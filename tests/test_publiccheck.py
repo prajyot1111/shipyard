@@ -117,6 +117,35 @@ class RangeTest(unittest.TestCase):
         self.assertEqual(publiccheck.check(root, NAMES), [], "no range: neither is read")
 
 
+NO_REPLY = f"1+ada{AT}users.noreply.github.com"
+
+
+def commit_as(root: Path, author: str, committer: str) -> str:
+    env = dict(os.environ, GIT_AUTHOR_NAME="a", GIT_AUTHOR_EMAIL=author,
+               GIT_COMMITTER_NAME="c", GIT_COMMITTER_EMAIL=committer)
+    subprocess.run(["git", "-C", str(root), "commit", "-q", "--allow-empty", "-m", "m"], check=True, env=env)
+    return subprocess.run(["git", "-C", str(root), "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True).stdout.strip()
+
+
+class IdentityTest(unittest.TestCase):
+    """c-813: in the release checkout, every commit's author is the no-reply address and its
+    committer that one or GitHub's own (a commit made on GitHub's page)."""
+
+    def test_a_commit_by_another_address_fails_and_a_no_reply_one_passes(self):
+        root = Path(tempfile.mkdtemp(prefix="publiccheck-release-"))
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        commit_as(root, NO_REPLY, NO_REPLY)
+        commit_as(root, NO_REPLY, f"noreply{AT}github.com")
+        names = publiccheck.Names(release=(root, NO_REPLY))
+        self.assertEqual(publiccheck.check(root, names), [])
+        bad = commit_as(root, f"ada{AT}acme.dev", NO_REPLY)
+        self.assertEqual(publiccheck.check(root, names), [(f"commit {bad}", 0, "author identity")])
+        robot = commit_as(root, NO_REPLY, f"ada{AT}acme.dev")
+        self.assertEqual(publiccheck.check(root, names)[0], (f"commit {robot}", 0, "committer identity"))
+        self.assertEqual(publiccheck.check(tree({}), names), [], "another tree's history is not read")
+
+
 class ModesTest(unittest.TestCase):
     def setUp(self):
         self.dirty = tree({"etc/x.toml": 'token = "sk-live-0123456789"  # lovelace\n'})
@@ -367,7 +396,8 @@ class UnreadTest(unittest.TestCase):
 class NamesTest(unittest.TestCase):
     def test_an_installs_names_come_from_git_its_home_its_host_its_config_and_its_packs(self):
         install = Path(tempfile.mkdtemp(prefix="publiccheck-install-"))
-        (install / "config.toml").write_text(f'url = "https://deck.{TAILNET}:8800"\n')
+        (install / "config.toml").write_text(f'url = "https://deck.{TAILNET}:8800"\n'
+                                             f'[builder]\nrelease = "~/rel"\nrelease_email = "{NO_REPLY}"\n')
         (install / "packs" / "job").mkdir(parents=True)
         (install / "packs" / "job" / "drift-terms").write_text("# the employer\nacme(?:corp)?\ntrackr\n")
         root = tree({})
@@ -380,6 +410,7 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(names.home, HOME)
         self.assertEqual(names.hosts, ["analytical", f"analytical.{TAILNET}", f"deck.{TAILNET}"])
         self.assertEqual(names.terms, ["acme(?:corp)?", "trackr"])
+        self.assertEqual(names.release, (Path(HOME) / "rel", NO_REPLY))     # c-813
 
     def test_with_no_install_and_no_identity_only_the_tree_is_known(self):
         names = publiccheck.install_names(None, tree({}), git=lambda _root, _key: "",

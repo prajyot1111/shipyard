@@ -992,9 +992,10 @@ def deck_section():
     check("a row carries its lane and its repo, and nothing else of it",
           reviews[0]["state"] == "waiting" and reviews[0]["repo"] == "widgets"
           and set(reviews[0]) == {"id", "title", "repo", "state"}, str(reviews[0]))
-    check("the segments carry a name and a headline",
-          (doc.get("segments") or [{}])[0] == {"name": "daybook",
-                                               "headline": "New since last look 4"},
+    check("the segments carry a name, a headline and their space (c-820)",
+          {k: v for k, v in ((doc.get("segments") or [{}])[0]).items() if k != "space"}
+          == {"name": "daybook", "headline": "New since last look 4"}
+          and "space" in (doc.get("segments") or [{}])[0],
           str(doc.get("segments")))
     check("the drain pill comes through, so 'is the drain alive' is answerable",
           (doc.get("drain") or {}).get("alive") is True, str(doc.get("drain")))

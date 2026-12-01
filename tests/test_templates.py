@@ -191,10 +191,10 @@ class TemplatesTest(unittest.TestCase):
         with the user meanwhile; the shipped memory says to build through a builder sub-agent
         with a self-contained brief, and what Bosun keeps."""
         text = " ".join((TEMPLATES / "memory" / "bosun" / "builder.md").read_text().split())
-        for said in ("builder sub-agent in its own isolated worktree", "stay free to talk with the user",
+        for said in ("builder sub-agent's from its first step, in its own isolated worktree", "stay free to talk with the user",
                      "Its brief is self-contained: the plan's path, the rules restated",
                      "the test policy, and the report it must return",
-                     "You keep the plan, the review order, the answers to the user and the landing",
+                     "You keep the brief, the review order, the answers to the user and the landing",
                      "sized to the machine (`runbook.md`)"):
             self.assertIn(said, text)
 

@@ -197,7 +197,7 @@
       rows.push(['reviews', K.unmet(K.viewOf('reviews').needs).length ? 'not set up'
         : (K.reviewCount ? K.reviewCount() : 0) + ' waiting on you']);
     }
-    var segs = App.data.segments;
+    var segs = K.spaceSegments();
     if (segs.length) {
       rows.push(['segments', segs.map(function (s) { var t = (s.summary.tiles || [])[0]; return s.name + (t ? ' ' + t.value + ' ' + t.label : s.fetched === false ? ' not fetched yet' : ''); }).join(' · ')]);
     }
@@ -404,10 +404,11 @@
       })) : null);
   }
   function viewSegments() {
+    var segs = K.spaceSegments();
     return el('section', { class: 'panel' },
-      el('div', { class: 'panel-head' }, el('span', { class: 'label', text: 'Segments \u00b7 ' + App.data.segments.length })),
-      el('div', { class: 'panel-body' }, App.data.segments.length ? el('div', { class: 'tiles' }, App.data.segments.map(segmentTile))
-        : K.unmet(K.viewOf('segments').needs).length ? null : el('div', { class: 'empty', text: 'no segment has a summary' })));
+      el('div', { class: 'panel-head' }, el('span', { class: 'label', text: 'Segments \u00b7 ' + segs.length })),
+      el('div', { class: 'panel-body' }, segs.length ? el('div', { class: 'tiles' }, segs.map(segmentTile))
+        : K.unmet(K.viewOf('segments').needs).length ? null : el('div', { class: 'empty', text: K.elsewhereOnly() ? 'no segment on this side' : 'no segment has a summary' })));
   }
 
   /* ---------- More ---------- */

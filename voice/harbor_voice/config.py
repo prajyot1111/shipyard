@@ -167,7 +167,7 @@ def board_line() -> str:
              f"its own)" if BORROWED_HOME else "")
     return f"voice: board {board_kind()} via {KB}  config {KEEL_TOML}  state {DATA}{moved}"
 TALKER_CONFIG_DIR = KEEL_HOME / "spaces" / "harbor" / ".claude"
-TALKER_CWD = KEEL_HOME / "talker"
+# TALKER_CWD, where a voice turn runs, is set below, once `keel.memoryroot` is importable.
 # THE VOICE CONVERSATION'S RECORD: {uuid, turns, started_at}, which is what lets it
 # rotate on either bound. It was a bare uuid in `voice-session` until 2026-09-17;
 # `harbormsg.read_session` migrates that file once and removes it.
@@ -555,7 +555,20 @@ JEV_CONNECTION_MAX_AGE = float(os.environ.get("HARBOR_VOICE_JEV_CONN_AGE", "240"
 # judges are read from the file whose board the captures are filed on.
 if str(CHECKOUT) not in sys.path:
     sys.path.append(str(CHECKOUT))
-from keel import configpath                                            # noqa: E402
+from keel import configpath, memoryroot                                # noqa: E402
+
+# WHERE A VOICE TURN RUNS (c-812): the talker's own folder, `<install>/talker`, outside every
+# repository, so Claude Code gives it its own memory slot (the one `keel talker install` links)
+# and does not load the checkout's CLAUDE.md. A checkout with no install keeps `talker/`.
+TALKER_CWD = memoryroot.talker_home(configpath.install_of(os.environ.get("KEEL_CONFIG"), KEEL_HOME),
+                                    KEEL_HOME)
+
+
+def talker_cwd() -> str:
+    """`TALKER_CWD`, made if it is missing: a voice turn must not depend on the talker
+    service having run first, which is what makes the folder otherwise (c-812 r1.F6)."""
+    TALKER_CWD.mkdir(parents=True, exist_ok=True)
+    return str(TALKER_CWD)
 
 
 # THE PACKS, for the same read as ADAPTERS_DIR (c-722 landing B): a pack's `hearing.json` is

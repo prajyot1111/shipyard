@@ -58,6 +58,18 @@ def check(directory: Path, spaces) -> list[str]:
     return out
 
 
+def space_of(directory: Path, spaces) -> str | None:
+    """The space `segment.md` names, read as `check` reads it; None when the file is missing
+    or unreadable, or names no space of `spaces`, the config's (c-820: the deck shows such a
+    segment on every side, as doctor reports it)."""
+    try:
+        fields, _body = fetch.parse_frontmatter((Path(directory) / SPEC).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return None
+    space = fields.get("space")
+    return space if space in set(spaces) else None
+
+
 def report(cfg) -> dict[str, list[str]]:
     """`{segment name: problems}` for every segment the deck would list (`segment_roots`,
     the first root that has a name winning), the ones with no problem included."""

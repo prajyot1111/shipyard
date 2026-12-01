@@ -74,7 +74,7 @@ that reads a terminal to guess it, and nothing built to make up for one.
 | Whether a card's work builds: its checks, the builds that carry it, a failed step's log | [A card's CI](66-ci.md) |
 | A shipping card's review: each round, what the house did with each comment, the user's replies and Ship | [A card's review comments](67-comments.md) |
 | The demo sandbox: a Keel of its own with a code host and tracker on disk, and its seeded day | [The work adapter](60-work-adapter.md), "The sandbox adapter" |
-| The demo video: one command from sandbox to MP4, the edit, the music and the evidence | [The demo video](65-demo.md) |
+| The demo: HTML films over real sandbox stills, where the method lives, and recording the day | [The demo](65-demo.md) |
 | Segments, the hourly fetch, asks becoming cards | [Segments and fetch](70-segments-and-fetch.md) |
 | What is left of the two-machine era: the import path, the ignored keys | [Cutover](80-cutover.md) |
 | The encrypted off-machine copy, its store, its four sets, the nightly pull and its alarms | [The backup](85-backup.md) |
@@ -128,16 +128,15 @@ the license to their work), `NOTICE` (the copyright holder, the owner's own choi
 third-party works the tree bundles) and `CONTRIBUTING.md` (the house rules that are true for anyone,
 and how to run the tests).
 
-`NOTICE` lists three works, each with its path, its license and whether it was changed:
-highlight.js and elkjs under `app/vendor/` (unmodified), and the demo's music (re-encoded,
-with its tags and cover picture removed, as `demo/music/CREDITS.md` records; the public
-release leaves `demo/music/` out, and NOTICE says so). Mermaid's
-entry left with the one owner's segment that carried it (c-722 landing B).
+`NOTICE` lists two works, each with its path, its license and whether it was changed:
+highlight.js and elkjs under `app/vendor/`, both unmodified. The demo's music bed left with
+the screen-recorded edit (c-809), and Mermaid's entry with the one owner's segment that
+carried it (c-722 landing B).
 `tests/test_thirdparty.py` holds the list to the tree: every tracked file under a
 `vendor/` directory, every minified script, every font and every sound must sit at or
-under a path `NOTICE` names, every path and license file it names must exist, and it may
-not call the works unmodified as a whole. A search of the tracked files for those kinds,
-for license files and for third-party copyright headers found nothing beyond the four.
+under a path `NOTICE` names, and every path and license file it names must exist. A search
+of the tracked files for those kinds, for license files and for third-party copyright
+headers found nothing beyond them.
 
 ### The test fence
 
@@ -522,6 +521,7 @@ that sets up its Google Drive store (eight stages). Restoring from the store is 
 | `keel/bases.py` | a space's bases, the branches a card's work starts from and lands on: the one list the card form, both drafts and How work ships read, and How work ships' questions (c-732) | [flows](64-flows.md) |
 | `keel/flowcards.py` | a flow proposed by a house from your words (the brief's format written from the schema's key lists), adopted by your tap, or reset to the pack's or Keel's (c-640) | [flows](64-flows.md) |
 | `keel/flowmoves.py` | a move of the flow you make on a card: checked (held while the branch is out of step), granted to the card, told to its house (c-640) | [flows](64-flows.md) |
+| `keel/neverrules.py` | the never-rules the house guard holds with or without a card: a kill by pattern, a visibility change, and a push's targets read after a `cd` (c-813) | [houses](20-houses.md) |
 | `keel/flowfence.py` | the push fence a flow draws: a push's destinations, the shared branches, the grant (ended when the flow renames its branch), and `kb flowpush` (c-641) | [flows](64-flows.md) |
 | `keel/terms.py` | what a space calls a ticket and a change: the core's neutral defaults with the pack's `[terms]` laid over them, the templates notes and briefs fill, the plan page's ticket and change refs (c-630) | [packs](62-packs.md) |
 | `<install>/packs/<name>/` | an install's own pack, outside the code: a work pack (an adapter, its stack's rules, the tools it declares) lives there, copied in by `shipyard move-personal` | [the work adapter](60-work-adapter.md) |
@@ -530,10 +530,7 @@ that sets up its Google Drive store (eight stages). Restoring from the store is 
 | `demo/sandbox/setup`, `demo/sandbox/run` | the demo sandbox built from nothing (and `--clean`), and the one door every command takes into it | [the work adapter](60-work-adapter.md) |
 | `demo/seed`, `demo/seeding/` | the demo's seeded day on the sandbox board, a phase per point in the script | [the work adapter](60-work-adapter.md) |
 | `demo/scenes/` | the demo's scenes as `keel-browser video` steps, the recorder with its employer sweep and index, the contact sheet, and the sandbox's Harbor (gateway, mic, capture) | [the work adapter](60-work-adapter.md) |
-| `demo/build` | the demo video from nothing: setup, the day recorded in order, the edit, the evidence | [the demo video](65-demo.md) |
-| `demo/video/` | the Remotion edit: the cut keyed to the takes' names and steps, prepare, render scene by scene, evidence; not in the public release (`.gitattributes`) | [the demo video](65-demo.md) |
-| `demo/music/` | the CC0 music bed and its credits; not in the public release (`.gitattributes`) | [the demo video](65-demo.md) |
-| `.gitattributes` | what the public release (`git archive`) leaves out: `demo/video/` and `demo/music/` | [the demo video](65-demo.md) |
+| `demo/record-day` | the demo's whole day recorded on a sandbox in order: setup, the seeds, every scene's take; it renders nothing | [the demo](65-demo.md) |
 | `keel/talker.py` | the talker's runtime verbs, and its health read off the state files | [the talker](50-talker-and-voice.md) |
 | `keel/talkerdirs.py` | the talker's config dir and run dirs: the `.claude.json` seed, the memory link, rotate, prune, forget (re-exported by `keel/talker.py`) | [the talker](50-talker-and-voice.md) |
 | `keel/talkerturn.py` | the phone talker's turn hooks (`keel talker turn`), the memory stamp each run starts on, and when a memory change may rotate it (c-538) | [the talker](50-talker-and-voice.md) |

@@ -375,7 +375,6 @@ class HookTest(RequestKbCase):
             give_bosun_key(cfg.home)            # its settings carry its key (c-553)
             hooks = console.settings(cfg)["hooks"]["UserPromptSubmit"][0]["hooks"]
         self.assertEqual(hooks[0]["command"], f"{cfg.root / 'bin' / 'kb'} console hook")
-        self.assertIn("requests.md", console.MEMORY_FILES)
 
 
 class LocalCase(RequestKbCase):

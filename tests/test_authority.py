@@ -4,7 +4,8 @@ Every test here runs `kb` as Bosun, holding Bosun's key, with builder mode OFF, 
 refused where the design says Bosun may not act: a card created, a field of his changed, a
 stage moved, a note written, a block lifted that Keel did not write, and every gate. The
 key itself comes first: the flag without the key is not Bosun. Builder mode's own rules are
-`tests/test_bosun_builder.py`; driving, grants and strikes are retired (c-593).
+`tests/test_bosun_builder.py`; driving, grants and strikes are retired (c-593). The one
+exception is `WorkCardTest` (c-842): builder mode on, in both builder modes, the one work card it may file.
 """
 
 import json
@@ -14,7 +15,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from keel import authority
+from keel import authority, housetier
 from keel.board import Board, Refused
 from tests.test_console import ConsoleKbCase
 
@@ -199,6 +200,121 @@ class GateTest(BosunCase):
         self.at_plan_gate(card)
         self.refused("--checked is Bosun's", "approve", card, "plan", "--checked", "x",
                      env={"KEEL_TOKEN": self.token})
+
+
+class WorkCardTest(BosunCase):
+    """c-842, his word: the Full builder may file a work card, and that is all it may do."""
+
+    def builder(self, mode: str) -> None:
+        """An install's builder: the bypass switch reads only an install's own `config.toml`."""
+        path = self.dir / "config.toml"
+        path.write_text((self.dir / "keel.toml").read_text().replace("[keel]\n", "[keel]\nbosun_builder = true\n", 1)
+                        + f'\n[builder]\nrepos = ["keel"]\nmode = "{mode}"\n'
+                          '[spaces.work]\nconfig_dir = "~/nowhere-work"\n'
+                          '[spaces.work.repos]\nweb = "~/web"\n')
+        os.environ["KEEL_CONFIG"] = str(path)
+        key = self.dir / "credentials" / housetier.SHARED_NAME     # an install keeps its own
+        key.parent.mkdir()
+        key.write_text("a scratch install's key")
+        self.bosun = authority.key_of(key.read_text())
+
+    def test_the_full_builder_files_one_and_the_card_is_his_from_then_on(self):
+        self.builder("bypass")
+        code, card, err = self.as_bosun("create", "--space", "work", "--title", "w", "--repo", "web")
+        self.assertEqual(code, 0, err)
+        row = self.board().get(card)
+        self.assertEqual((row["space"], row["stage"], row["repo"]), ("work", "inbox", "web"))
+        self.assertFalse(row["derived"]["bosun"])
+        self.refused("its stages are his", "stage", card, "assigned")
+        self.refused("owner's to choose", "create", "--space", "work", "--title", "x", "--worker", "bosun")
+        self.refused("not a repo the work space can open", "create", "--space", "work",
+                     "--title", "x", "--repo", "keel")
+        self.refused("opens no new project", "create", "--space", "work", "--title", "x",
+                     "--new-project", "fresh")
+
+    def test_it_changes_no_card_of_his_and_carries_nothing_personal_in(self):
+        self.builder("bypass")
+        his = self.board().create("work", "his", actor="human")
+        self.refused("Bosun files a work card under no parent", "create", "--space", "work",
+                     "--title", "x", "--parent", his)
+        self.assertFalse(self.board().get(his)["derived"]["tracking"])
+        _, mine, _ = self.as_bosun("create", "--space", "personal", "--title", "p", "--repo", "keel")
+        self.refused("from no personal card", "create", "--space", "work", "--title", "x",
+                     "--from", mine)
+        self.assertEqual(self.as_bosun("create", "--space", "work", "--title", "y", "--from", his)[0], 0)
+
+    def test_the_guide_builder_stays_refused(self):
+        self.builder("auto")
+        self.refused("only in the personal space", "create", "--space", "work", "--title", "w")
+
+
+
+class WorkInboxTest(unittest.TestCase):
+    """c-863, his word: the builder in bypass edits a work card's words, and notes it, only
+    while it sits at inbox. Each row is (switches, card at inbox, the act, allowed): True, or
+    the authority guard's refusal text, or False for a refusal by an earlier guard."""
+
+    ON = {authority.BUILDER, authority.BYPASS}
+
+    def test_the_target_table(self):
+        def set_(fields):
+            return lambda board, card: board.set_fields(card, fields, authority.BOSUN)
+
+        def note(mark=None):
+            return lambda board, card: board.note(card, "seen", authority.BOSUN, mark=mark)
+
+        field, no_note = "changes no field", "writes no note"
+        acts = [(self.ON, True, f"set {k}", set_({k: v}), True)
+                for k, v in (("title", "new"), ("brief", "new"), ("topic", "t1"))]
+        acts += [(self.ON, True, "set options.tracker_mode", set_({"options": {"tracker_mode": "none"}}), True),
+                 (self.ON, True, "set options.design_doc", set_({"options": {"design_doc": "d"}}), True),
+                 (self.ON, True, "note", note(), True),
+                 (self.ON, True, "note --mark", note("failed-resume"), no_note),
+                 (self.ON, True, "set options.base", set_({"options": {"base": "main"}}), False),
+                 (self.ON, True, "set options.archived", set_({"options": {"archived": True}}), field),
+                 (self.ON, True, "set options.tracker_mode with another",
+                  set_({"options": {"tracker_mode": "none", "archived": True}}), field),
+                 (self.ON, True, "set title with autonomy",
+                  set_({"title": "new", "autonomy": "autonomous"}), field)]
+        acts += [(self.ON, True, f"set {k}", set_({k: v}), field)
+                 for k, v in (("autonomy", "autonomous"), ("repo", "web"), ("model", "opus"),
+                              ("parent", ""), ("after", ""), ("from", ""), ("plan_ref", "/p"),
+                              ("output_ref", "b"), ("session_id", "s"), ("blocked_reason", "r"))]
+        acts += [(self.ON, False, "set title once started", set_({"title": "new"}), field),
+                 (self.ON, False, "set options.design_doc once started",
+                  set_({"options": {"design_doc": "d"}}), field),
+                 (self.ON, False, "note once started", note(), no_note),
+                 (self.ON, True, "stage", lambda b, c: b.stage(c, "assigned", authority.BOSUN), False),
+                 (self.ON, True, "split", lambda b, c: b.split(c, [{"title": "a"}, {"title": "b"}],
+                                                              authority.BOSUN), False),
+                 (self.ON, True, "unblock", lambda b, c: b.unblock(c, authority.BOSUN), False),
+                 (self.ON, True, "approve", lambda b, c: b.approve(c, "plan", authority.BOSUN,
+                                                                  bosun={"checked": "x"}), False)]
+        for switches in (set(), {authority.BYPASS}, {authority.BUILDER},
+                         {authority.BUILDER, authority.SUPERUSER}):
+            acts += [(switches, True, "set title", set_({"title": "new"}), field),
+                     (switches, True, "note", note(), no_note)]
+        for switches, inbox, what, act, allowed in acts:
+            with self.subTest(switches=sorted(switches), inbox=inbox, what=what), \
+                    tempfile.TemporaryDirectory() as tmp:
+                board = Board(Path(tmp) / "board.db", switches=switches, builds={"keel"})
+                try:
+                    card = board.create("work", "w", actor="human")
+                    board.block(card, "his", "human")
+                    if not inbox:
+                        board.stage(card, "assigned", "human")
+                    before = len(board.events(card))
+                    if allowed is True:
+                        act(board, card)
+                        self.assertEqual(board.events(card)[-1]["actor"], authority.BOSUN)
+                        if what == "set title":
+                            self.assertEqual(board.get(card)["title"], "new")
+                    else:
+                        with self.assertRaisesRegex(Refused, allowed or ""):
+                            act(board, card)
+                        self.assertEqual(len(board.events(card)), before)
+                finally:
+                    board.close()
 
 
 class GuardTest(BosunCase):

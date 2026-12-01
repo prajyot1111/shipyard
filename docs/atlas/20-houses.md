@@ -927,8 +927,9 @@ already refuses every loop. The hook is the rule, so the contract says nothing a
 guard hands each command to it (`<pack>/guard <card>`, `{"command", "cwd"}` as JSON on
 stdin) and refuses with the sentence it answers. That is how a house on the GitHub pack is
 held to gh's reads: the pack parses the line, where a permission deny could only match its
-text. The order is: first the `pgrep -f` loop, then the pack's guard, then the hook's two push
-checks below (shipping, a shared branch), which hold whatever the pack allowed. A pack guard
+text. The order is: first the `pgrep -f` loop, then the never-rules' kill and visibility checks,
+then the pack's guard, then the hook's two push checks (shipping, a shared branch,
+below), which hold whatever the pack allowed, and last the never-push check. A pack guard
 that errors or gives no answer in four seconds refuses only a command
 that names the pack's tool as a word (`gh`) and allows the rest, between the hook's own
 fail open and the board fence's fail closed. A pack that shows a guard and does not load
@@ -937,6 +938,68 @@ changes nothing: the hook command is the one it always was. The whole hook runs 
 deadline, 17 seconds, under the harness's twenty: the pack, the git reads and the board
 share it, and a push it cannot finish checking is refused. [Packs](62-packs.md),
 "A pack's guard".
+
+### The never-rules, with or without a card
+
+Three rules that would do real harm if broken were held by text alone until c-813. The house
+guard's card-free part holds them (`never_refusal`, `never_push`, and `keel/neverrules.py`,
+which reads the command), for every house with a shell, and, run with no card on its line,
+for the builder ([Bosun](96-bosun.md), "The builder") and for Harbor ([Harbor and
+Voice](50-talker-and-voice.md)).
+
+**How the command is read.** Where a form could hide, the rule refuses more rather than
+parse further. Every line of a command is read as commands, a here-document's body too: a
+guard cannot tell a body that is data from one a shell runs (`bash <<EOF`, `sudo -s`, `at`).
+So a commit message that names `pkill` or `killall` in a heredoc is refused.
+`pkill` or `killall` as a word anywhere outside quotes is refused, whatever runs it (`case`,
+a function, `p=pkill`). Inside quotes, only what the line runs is read: `flowfence.segments`
+splits the line outside quotes, each simple command is split with `shlex`, its command word
+is found behind keywords, env assignments and wrappers with their options (`sudo -n`,
+`nice -n 5`, `timeout -s 9 5`, `xargs -n 1`), and the bodies of `sh -c` (any short flag group
+holding `c`, as `-lc`), `eval`, `$( )`, `<( )`, `>( )` and a backtick are read the same way,
+except where the shell would not run it: inside single quotes, or as plain text inside
+double quotes (where `$( )` and a backtick still run, and a backslash escapes); outside
+quotes a backslash makes the quote, backtick or `$` after it literal. A command named by a
+`$` or a backtick, or a line `shlex` cannot read, is refused when the line names `pkill` or
+`killall` at all. The kill and visibility checks take the worst of three readings
+(`neverrules.readings`): the line as above, each physical line alone (so no quote spans a
+newline), and the line with each backslash blanked on its own. So only a one-line quoted
+mention passes: `grep -E 'pkill|killall'`, or a one-line commit message in single quotes
+(`-m '...'`). `"fix the \"pkill\" rule"` is refused, and so is a multi-line message that
+names `pkill` or `killall`, quoted or not: write that one in a file and commit with
+`-F <file>`. An unquoted mention (`grep pkill file`) is refused.
+
+- **A kill by pattern.** `pkill` and `killall`, `-f` or not, and `kill` with a pid it cannot
+  name (`$(...)`, a variable, or none, as under `xargs`) on a line that looks a process up by
+  name with `pgrep`, `pidof` or `ps` (`kill $(pgrep -f x)`, `pgrep x | xargs kill`, `pgrep x
+  | while read p; do kill $p; done`, `ps aux | grep x | awk ... | xargs kill`). A `0` or
+  negative pid (`kill -9 -1`, a process group) is refused on any line. A pattern kill took
+  down live sessions on 2026-09-07. The way out is the one `CLAUDE.md` names: look with
+  `pgrep -f`, then `kill <pid>`, whose signal (`-9`, `-s TERM`) and redirections
+  (`2>/dev/null`) are not read as pids. A probe (`-0`, `-s 0` or `-n 0` as the first
+  argument) kills nothing and passes.
+- **A push to main, master or next**, by any spelling `flowfence.targets` reads
+  (`HEAD:refs/heads/main`, `+`, aliases, `sh -c`), and a push it cannot read, which counts as
+  every branch. The push is read in the cwd and in every directory a `cd` or `pushd`
+  anywhere on the line names, all of them (`neverrules.push_targets`): the guard does not
+  guess which one ran (after `||`, in a subshell, in an `sh -c` body), so `cd <repo on main>
+  && git push origin HEAD` and `true || cd <feature repo>; git push origin HEAD` from a cwd
+  on main are both refused. A move it cannot place (`cd -`, a variable, a missing directory,
+  `popd`) makes any push on the line unread. `kb flowpush`
+  and the landing push inside their own processes, so the hook never sees them. With a card
+  this runs after the shared-branch check, so a house's push to a shared branch keeps the
+  sentence that names `kb flowpush`.
+- **A change of a repository's visibility**, for every repo: `gh repo edit --visibility`, a
+  `gh api` call that names `private` or `visibility` anywhere in the command (a `--jq
+  .private` read too), a `gh api` that writes to a `repos/` path or to one built by a `$` or
+  a backtick (`-X` or `--method` other than GET, `--input`, `-f`, `-F`, `--field`,
+  `--raw-field`), a `gh api graphql` with one of those flags or a `mutation`, and a `gh
+  alias set` whose body names `visibility` or `repo edit`. Looking stays open: `gh repo view <repo> --json visibility`.
+
+Each refusal says what to do instead. Like the rest of the hook it fails open on its own
+error, so the builder and Harbor also carry deny rules for the plain spellings, a second
+layer that holds if the hook does not run: the pushes (`builderauto.PUSH_DENY`), a
+visibility change (`VISIBILITY_DENY`) and a pattern kill (`KILL_DENY`).
 
 ## Stopping a house ends its background jobs
 
@@ -1446,7 +1509,9 @@ session the card is on now ([the deck](40-deck.md)).
 - `bin/keel-board-fence`: the PreToolUse(Bash) hook a confined house runs under.
 - `bin/keel-house-guard`: the PreToolUse(Bash) hook every house with a shell runs under: the
   `pgrep -f` loop, a push at shipping, a push to a shared branch of the flow (c-641), and
-  the space pack's own `guard` verb when it ships one (c-689).
+  the space pack's own `guard` verb when it ships one (c-689); and, with or without a card,
+  the never-rules (c-813): a kill by pattern, a push to main, master or next, a visibility
+  change. The builder and Harbor run it with no card.
 - `keel/housejobs.py`: a house's background jobs, read from the harness's job record, and
   the stop that ends them by pid; and the one rule for a working house (`working`).
 - `keel/housemem.py`: the memory a live house holds, its process tree's RSS (c-607).

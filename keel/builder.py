@@ -10,7 +10,7 @@
   `bypass` mode when the user sets `[builder] mode = "bypass"` (the superbuilder). One
   mechanism holds in both: a PreToolUse hook that refuses an edit inside a live checkout
   (`bin/keel-builder-guard`, `keel/builderguard.py`). Everything else is its memory's
-  working pattern (`bosun/memory/in-app.md`) and the board's own rules: its work lands only
+  working pattern (`builder.md` in its memory) and the board's own rules: its work lands only
   by the user's Approve outcome (`keel/merging.py` fetches its branch from the clone), and
   the board refuses it an approval, `kb tested` and a card on another repo
   (`keel/authority.py`).
@@ -246,6 +246,16 @@ def guard_hook(cfg: Config) -> dict:
     return house.command_hook(shlex.join(argv), matcher=builderguard.MATCHER, timeout=10)
 
 
+def never_hook(cfg: Config) -> dict:
+    """The house guard with no card on its line (c-813): its card-free part refuses a kill by
+    pattern, a push to main, master or next, and a visibility change, in bypass too."""
+    from keel import house
+    # by this interpreter's absolute path, as `guard_hook` is (r2.F10): an old `python3` on the
+    # hook's PATH would fail to load the script, a non-blocking error that refuses nothing
+    return house.command_hook(shlex.join([sys.executable, str(house.house_guard_path(cfg))]),
+                              matcher=house.BASH_MATCHER, timeout=20)
+
+
 def secret_paths(cfg: Config) -> list[Path]:
     """What it never reads: the install's credentials (its keys) and the user's own secrets."""
     paths = [home(cfg) / CREDENTIALS] if home(cfg) else []
@@ -289,7 +299,8 @@ def review_agents() -> str:
 
 def settings(cfg: Config, made: dict) -> dict:
     """The builder's settings from the session's common ones (`console.settings`): the live
-    checkout guard first, its secrets and the pushes it never makes denied, its build verbs
+    checkout guard first and the house guard's card-free part last (`never_hook`, c-813), its
+    secrets, the pushes it never makes and a visibility change denied, its build verbs
     allowed, its `autoMode` block (in this file, which only Bosun's session reads), and the
     drain's wake accepted: a peer message from a session in another permission mode, which a
     session not in default mode holds unless it accepts (seen in bypass, 2026-09-29). Its
@@ -297,7 +308,8 @@ def settings(cfg: Config, made: dict) -> dict:
     deny = made["permissions"]["deny"] + deny_rules(cfg)
     allow = made["permissions"]["allow"] + build_allow(cfg)
     env = dict(made["env"], KEEL_CONFIG=str(cfg.source))
-    hooks = dict(made["hooks"], PreToolUse=[guard_hook(cfg), *made["hooks"].get("PreToolUse", [])],
+    hooks = dict(made["hooks"], PreToolUse=[guard_hook(cfg), *made["hooks"].get("PreToolUse", []),
+                                            never_hook(cfg)],
                  SubagentStop=review_hooks(cfg))
     return dict(made, hooks=hooks, permissions={"deny": deny, "allow": allow}, env=env,
                 autoMode=auto_mode(cfg), crossSessionInbound="accept")

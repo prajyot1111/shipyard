@@ -125,7 +125,7 @@ class Process:
                "KEEL_HOME": str(config.KEEL_HOME), "HARBOR_DISPATCH_ID": ""}
         # A PROCESS THAT HAS NOT YET ANSWERED IS COLD: its first turn pays the start.
         self.fresh = True
-        self.proc = subprocess.Popen(argv, cwd=str(config.TALKER_CWD), env=env,
+        self.proc = subprocess.Popen(argv, cwd=config.talker_cwd(), env=env,
                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                      stderr=subprocess.PIPE, text=True, errors="replace",
                                      bufsize=1, start_new_session=True)

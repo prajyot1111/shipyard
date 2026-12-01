@@ -20,19 +20,6 @@ SESSION = "0abc1234-0000-4000-8000-000000000001"
 SERVE_POLL = 0.05
 
 
-def left_out(path: str) -> bool:
-    """A path the public release leaves out (`export-ignore` in `.gitattributes`, c-804),
-    in a tree made from that release: NOTICE and the Atlas still name it for the repo that
-    holds it, and a test that holds them to the tree lets it be absent there. Only where the
-    left-out folder itself is absent: in the repo that holds it, a missing file still fails."""
-    attributes = ROOT / ".gitattributes"
-    ignored = [line.split()[0].rstrip("/") for line in
-               (attributes.read_text(encoding="utf-8").splitlines() if attributes.is_file() else [])
-               if "export-ignore" in line.split()[1:]]
-    return any((path == top or path.startswith(top + "/")) and not (ROOT / top).exists()
-               for top in ignored)
-
-
 def serve_in_background(server) -> threading.Thread:
     """`server.serve_forever` on a daemon thread, polling fast enough that `shutdown()`
     returns at once rather than after the stdlib's default half second."""

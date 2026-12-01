@@ -1,5 +1,5 @@
 {
-  "scene": "9. When something breaks: the refused card, Bosun's trace in the Journal (r-2 filed, taken, resolved with its fix card), one deploy question. Bosun's Logins panel prints this machine's config paths, so the scene's css hides it from the first paint; the edit keeps every Journal row but r-2's and the deploy ask's out of frame",
+  "scene": "9. When something breaks: the refused card, Bosun's trace in the Journal (r-2 filed, taken, resolved with its fix card), one deploy question. Bosun's Logins panel prints this machine's config paths, so the scene's css hides it from the first paint; the film keeps every Journal row but r-2's and the deploy ask's out of frame",
   "seed": "breaks",
   "start": "/?view=attention",
   "viewport": {

@@ -687,7 +687,7 @@ class PageTest(InstallCase):
 
     def test_the_digest_says_not_fetched_yet_for_its_headline(self):
         rows = deckdigest._segment_rows({"segments": deckstate.segments(self.cfg)})
-        self.assertIn({"name": "tides", "headline": "not fetched yet"}, rows)
+        self.assertIn({"name": "tides", "headline": "not fetched yet", "space": None}, rows)
 
 
 if __name__ == "__main__":

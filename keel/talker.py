@@ -2,12 +2,13 @@
 
 The talker is one long-lived Claude Code conversation (Harbor) run by
 `claude remote-control --name harbor` in server mode, under its own config dir
-(`spaces/harbor/.claude`) from the `talker/` working directory. Verbs:
+(`spaces/harbor/.claude`) from its own folder, `<install>/talker`, outside every repo
+(c-812, `memoryroot.talker_home`). Verbs:
 
     install [--load]   write dev.keel.talker.plist (macOS) or dev.keel.talker.service into the
                        services directory (the install's services/, a bare checkout's etc/)
                        (Linux), seed the config dir's .claude.json from the old Harbor
-                       config dir, link the auto-memory path to the memory (the install's memory/talker/, c-722)
+                       config dir, link both doors' auto-memory paths to the memory (the install's memory/talker/, c-722, c-812)
                        and the config dir's CLAUDE.md to the rulebook beside it; `--load`
                        also starts the service (`keel/service.py`)
     start [--session-id ID]
@@ -43,7 +44,8 @@ than a day (`upkeep` / `reset_due`), timed off the pointer file's mtime, a clock
 or when Harbor's memory moved on main and the run is between turns (`keel/talkerturn.py`).
 
 Everything the verbs know comes from the config (the install's `config.toml`) through `keel.config`: the state dir
-gives the log, pid, session and pointer paths; the repo root gives the config dir and cwd.
+gives the log, pid, session and pointer paths; the repo root gives the config dir, and the
+install the cwd.
 """
 
 import argparse
@@ -76,6 +78,10 @@ LABEL = "dev.keel.talker"
 TMUX_SOCKET = "keel-talker"
 NAME = "Harbor"
 CAPACITY = 1
+# EVERY DOOR ONTO HARBOR STARTS IN ONE MODE (c-842): the voice door's. Without it a session
+# takes default mode and asks him on the phone for every command that is not read-only. The
+# deny list and the guard hooks run first in any mode.
+PERMISSION_MODE = "auto"
 URL_RE = re.compile(r"https://claude\.ai/code/(session_[A-Za-z0-9]+)")
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")  # CSI only; an OSC 8 link keeps its URL text
 STOP_TIMEOUT = 15
@@ -124,8 +130,19 @@ class Paths:
         session in (a consent probe on 2026-09-17 pinned a session named harbor-probe3 to
         talker/ that no local file could dislodge). Each conversation therefore gets its own
         numbered subdirectory here (talker/home/1, /2, ...); the base itself is never a cwd,
-        so nothing is ever pinned to it."""
-        return self.root / "talker" / "home"
+        so nothing is ever pinned to it. It sits in the talker's own folder, outside every
+        repo on an install (c-812, `memoryroot.talker_home`)."""
+        return self.home_dir / "home"
+
+    @property
+    def home_dir(self) -> Path:
+        """The talker's own folder, `<install>/talker`: a voice turn's cwd, and run_base's parent."""
+        return memoryroot.talker_home(self.install, self.root)
+
+    @property
+    def voice_memory_link(self) -> Path:
+        """The auto-memory path of a voice turn, which runs in `home_dir` (c-812)."""
+        return self.config_dir / "projects" / project_slug(self.home_dir) / "memory"
 
     @property
     def cwd_pointer(self) -> Path:
@@ -245,6 +262,7 @@ def install(paths: Paths, load: bool = False) -> int:
     written = paths.manager.write(service(paths), paths.etc)
     seed_claude_json(paths.seed_source, paths.config_dir / ".claude.json", paths.cwd)
     link_memory(paths)
+    link_memory(paths, paths.voice_memory_link)   # a voice turn's door, in home_dir (c-812)
     link_rules(paths)
     skills = link_skills(paths)
     for path in written:
@@ -252,6 +270,7 @@ def install(paths: Paths, load: bool = False) -> int:
     print(configpath.reads_line(paths.config, paths.root))
     print(f"seeded {paths.config_dir / '.claude.json'}")
     print(f"linked {paths.memory_link} -> {paths.memory_src}")
+    print(f"linked {paths.voice_memory_link} -> {paths.memory_src}")
     print(rules_note(paths))
     for name in skills:
         print(f"linked {paths.skills_dir / name}")
@@ -389,8 +408,12 @@ def upkeep(cfg, now: float | None = None, holding: bool = True) -> dict:
 # ----- shell: a terminal Harbor over SSH -----
 
 def shell_incantation(paths: Paths) -> str:
-    """The command that opens a terminal Harbor: the run dir, its config dir, plain claude."""
-    return f"cd {paths.cwd} && CLAUDE_CONFIG_DIR={paths.config_dir} claude"
+    """The command that opens a terminal Harbor: the run dir, its config dir, claude in its mode."""
+    return f"cd {paths.cwd} && CLAUDE_CONFIG_DIR={paths.config_dir} {' '.join(shell_argv())}"
+
+
+def shell_argv() -> list[str]:
+    return ["claude", "--permission-mode", PERMISSION_MODE]
 
 
 def shell(paths: Paths, print_only: bool = False) -> int:
@@ -409,7 +432,7 @@ def shell(paths: Paths, print_only: bool = False) -> int:
         print(shell_incantation(paths))
         return 0
     os.chdir(paths.cwd)
-    os.execvpe("claude", ["claude"], environment(paths))
+    os.execvpe("claude", shell_argv(), environment(paths))
     return 1   # unreachable when exec succeeds
 
 
@@ -418,7 +441,7 @@ def shell(paths: Paths, print_only: bool = False) -> int:
 def command(session_id: str | None = None) -> list[str]:
     """The server command. Plain, it reconnects the directory's preserved environment
     and its session; `--session-id` reattaches one session explicitly."""
-    argv = ["claude", "remote-control", "--name", NAME]
+    argv = ["claude", "remote-control", "--name", NAME, "--permission-mode", PERMISSION_MODE]
     if session_id:
         argv += ["--session-id", session_id]
     else:
@@ -523,6 +546,15 @@ def start(paths: Paths, session_id: str | None = None) -> int:
         print(f"talker: linked {paths.skills_dir / name}", flush=True)
     if not assert_consent(paths):
         return 2
+    # A run dir no `install` or rotation has prepared (the first start after the folder moved
+    # out of the checkout, c-812) gets its trust entry and both doors' memory links here.
+    if not paths.memory_link.is_symlink():
+        seed_trust(paths)
+        link_memory(paths)
+        print(f"talker: linked {paths.memory_link} -> {paths.memory_src}", flush=True)
+    if not paths.voice_memory_link.is_symlink():
+        link_memory(paths, paths.voice_memory_link)
+        print(f"talker: linked {paths.voice_memory_link} -> {paths.memory_src}", flush=True)
     child = spawn(paths, session_id)
     paths.pid_file.write_text(f"{child.pid}\n")
     forward_signals(child)

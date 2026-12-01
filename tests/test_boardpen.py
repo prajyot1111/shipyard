@@ -321,6 +321,10 @@ class HarborDrawingTest(unittest.TestCase):
             patch = mock.patch.object(drawing, name, value)
             patch.start()
             self.addCleanup(patch.stop)
+        # A turn makes the talker's folder on use (c-812): never the live install's here.
+        patch = mock.patch.object(drawing.config, "TALKER_CWD", here / "talker")
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def test_the_push_runs_in_the_talkers_own_folder(self):
         seen = {}

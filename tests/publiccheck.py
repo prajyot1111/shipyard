@@ -14,7 +14,14 @@ that is not ignored):
 - any other **email** address that is not on a reserved example domain;
 - a **symlink** whose target is absolute or leaves the tree;
 - and, given a range of commits (`--range A..B`), each **new image** the range adds (no
-  text check can read one) and every line of each **commit message** in it.
+  text check can read one) and every line of each **commit message** in it;
+- and, in the PUBLIC RELEASE checkout alone (c-813), each commit's **identity**: over all of
+  HEAD, an author that is not the release address, or a committer that is neither it nor
+  GitHub's own `noreply@github.com` (a commit made on GitHub's page, which names no one).
+  The checkout and the address are the install's `[builder] release` and `release_email`,
+  never in the tree, so keel's own drift and a contributor's never run it. It reads what git
+  recorded, whatever made the commit, and prints the short hash and which side, never the
+  address.
 
 A file's PATH is read as its text is: a name in a file name is a finding on line 0.
 
@@ -62,6 +69,7 @@ import re
 import socket
 import subprocess
 import sys
+import tomllib
 import warnings
 from collections import Counter
 from dataclasses import dataclass, field
@@ -96,7 +104,11 @@ EXAMPLE_DOMAINS = ("example.com", "example.org", "example.net", ".example", ".in
 NOT_A_PERSON = {"noreply", "no-reply", "git"}      # a robot's address, and an ssh remote
 TAILNET_IN_CONFIG = re.compile(r"\b((?:[A-Za-z0-9-]+\.)+ts\.net)\b")
 WORD_MIN = 4                                       # a shorter name or host matches too much
-KINDS = ("name", "email", "home path", "host", "pack term", "symlink", "new image")
+KINDS = ("name", "email", "home path", "host", "pack term", "symlink", "new image",
+         "author identity", "committer identity")
+# The committer GitHub records on a commit made on its own page (c-813, his word `web`): a
+# robot's address that carries no person, so it may stand as committer, never as author.
+GITHUB_COMMITTER = "noreply" + "@github.com"
 
 
 @dataclass
@@ -111,6 +123,8 @@ class Names:
     skipped: int = 0                               # terms `patterns` could not compile
     tree_terms: list | None = None                 # the terms of the tree's own packs; None: all are
     skipped_tree: int = 0                          # of `skipped`, the tree's own (r1.F8)
+    release: tuple | None = None                   # `(checkout, address)`: `[builder] release` (c-813)
+    release_why: str = ""                          # why there is none, said by `identity_note` (r1.F8)
 
     def patterns(self) -> list[tuple[str, re.Pattern]]:
         """`(kind, pattern)` for each list that holds something, compiled once. A pack's
@@ -250,11 +264,32 @@ def install_names(install: Path | None, root: Path = ROOT, git=git_value,
             hosts += [host for host in TAILNET_IN_CONFIG.findall(config.read_text(errors="replace"))
                       if ".example." not in f".{host.lower()}"]
         terms += [term for term in packs.all_drift_terms(install) if term not in terms]
+    release, release_why = release_of(install, home)
     return Names(names=sorted({word.lower() for word in words}), emails=[email] if email else [],
                  home=str(home()), terms=terms, tree_terms=tree_terms,
                  hosts=(kept := sorted({host.lower() for host in hosts
                                         if len(host) >= WORD_MIN and host != "localhost"})),
-                 common=common_words(kept))
+                 common=common_words(kept), release=release, release_why=release_why)
+
+
+def release_of(install: Path | None, home=caller_home) -> tuple[tuple[Path, str] | None, str]:
+    """`((checkout, address), "")` from the install's `[builder] release` and `release_email`
+    (c-813), a `~` the caller's home; `(None, why)` unless both are written."""
+    if install is None:
+        return None, "no install was named (KEEL_CONFIG or --install)"
+    config = install / "config.toml"
+    if not config.is_file():
+        return None, "the install has no config.toml"
+    try:
+        builder = tomllib.loads(config.read_text(errors="replace")).get("builder") or {}
+    except tomllib.TOMLDecodeError:
+        return None, "the install's config.toml could not be read"
+    where, email = builder.get("release"), builder.get("release_email")
+    if not (isinstance(where, str) and isinstance(email, str) and where and email):
+        return None, "the install's config.toml names no [builder] release and release_email"
+    path = Path(where)
+    path = home() / path.relative_to("~") if path.parts[0] == "~" else path
+    return (path, email), ""
 
 
 # ----- what a line says -----
@@ -355,13 +390,13 @@ def tree_findings(root: Path, names: Names) -> list[tuple[str, int, str]]:
     return found
 
 
-def git_out(root: Path, *args: str) -> str:
+def git_out(root: Path, *args: str, what: str = "the range") -> str:
     try:
         done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
     except OSError as failed:
-        raise Unread("git could not read the range") from failed
+        raise Unread(f"git could not read {what}") from failed
     if done.returncode != 0:
-        raise Unread("git could not read the range")
+        raise Unread(f"git could not read {what}")
     return done.stdout
 
 
@@ -377,8 +412,35 @@ def range_findings(root: Path, names: Names, commits: str) -> list[tuple[str, in
     return found
 
 
+def identity_findings(root: Path, names: Names) -> list[tuple[str, int, str]]:
+    """In the release checkout alone (c-813): each commit of HEAD whose author is not the
+    release address, or whose committer is neither it nor GitHub's own."""
+    if names.release is None or Path(names.release[0]).resolve() != root.resolve():
+        return []
+    own = names.release[1].lower()
+    found = []
+    for line in git_out(root, "log", "--format=%h %ae %ce", "HEAD", what="the release history").splitlines():
+        sha, author, committer = (line.split(" ") + ["", ""])[:3]
+        if author.lower() != own:
+            found.append((f"commit {sha}", 0, "author identity"))
+        if committer.lower() not in (own, GITHUB_COMMITTER):
+            found.append((f"commit {sha}", 0, "committer identity"))
+    return found
+
+
+def identity_note(root: Path, names: Names) -> str | None:
+    """Why the release identity was not checked (r1.F8), so it never passes silently; None
+    when it was, or when a test's names say nothing of a release."""
+    if names.release is not None and Path(names.release[0]).resolve() != root.resolve():
+        return "public check: release identity not checked: this tree is not [builder] release"
+    if names.release is None and names.release_why:
+        return f"public check: release identity not checked: {names.release_why}"
+    return None
+
+
 def check(root: Path, names: Names, commits: str | None = None) -> list[tuple[str, int, str]]:
-    return tree_findings(root, names) + (range_findings(root, names, commits) if commits else [])
+    return (tree_findings(root, names) + (range_findings(root, names, commits) if commits else [])
+            + identity_findings(root, names))
 
 
 def waiting_of(found: list) -> tuple[list, list]:
@@ -451,6 +513,8 @@ def main(argv: list[str] | None = None, names: Names | None = None) -> int:
             print(f"public check: {count} findings wait in {prefix}: {why}")
     if names.skipped:
         print(skipped_line(names.skipped))
+    if identity_note(root, names):
+        print(identity_note(root, names))
     return 1 if args.strict and (found or names.skipped_tree) else 0
 
 

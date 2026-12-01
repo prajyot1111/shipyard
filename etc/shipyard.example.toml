@@ -67,6 +67,11 @@ repos = ["packs"]           # the install's own packs repo, <install>/packs, whi
 # the Full builder (nothing asks or reviews; the live checkout hook holds). Until it is
 # written the builder runs as auto.
 # mode = "auto"
+# The public release checkout and the one address its commits carry (c-813): `make drift`
+# run there fails on a commit whose author is any other address, or whose committer is
+# neither it nor GitHub's own. Leave both out unless you publish a release.
+# release = "~/src/release"
+# release_email = "<id>+<login>@users.noreply.github.com"
 
 [spaces.personal]
 # The space's Claude config dir: relative paths resolve against the install's home.

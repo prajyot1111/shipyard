@@ -352,7 +352,7 @@ STRUCTURAL = {
     "space": ("config_dir", "repos", "contract", "pack", "adapter", "deny", "allow",
               "projects_dir", "pipeline"),
     "voice": VOICE_MACHINE_KEYS + ("judges", "judge_floors"),
-    "builder": ("superuser", "repos"),
+    "builder": ("superuser", "repos", "release", "release_email"),   # the last two: c-813
 }
 
 BY_ID = {setting.id: setting for setting in SETTINGS}

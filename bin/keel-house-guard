@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""The house guard: the PreToolUse(Bash) hook every house runs under (c-534).
+"""The house guard: the PreToolUse(Bash) hook every house runs under (c-534), and, with no card
+on its line, Bosun and Harbor too (c-813: only its card-free part, the fifth below, applies to them).
 
-It refuses one shape: a `while` or `until` loop that polls `pgrep -f`. The loop's own shell
+First, it refuses one shape: a `while` or `until` loop that polls `pgrep -f`. The loop's own shell
 carries the pattern in its command line, so `pgrep -f` always finds at least that shell and
 the loop never ends. c-526's house ran its final suite behind
 `while pgrep -f tests.parallel; do sleep 5; done`, idled for thirty minutes, and the shell
@@ -36,9 +37,24 @@ run. The pack answers `{"allow": true}` or `{"allow": false, "why": <one sentenc
 the sentence is the refusal (an `allow: false` with no sentence is still a refusal). A pack
 with no `guard` verb is named nowhere, and nothing changes for its houses.
 
-THE ORDER: first the `pgrep -f` loop, then the pack's guard, then the hook's two push checks
-(shipping, a shared branch), which hold whatever the pack allowed. So a push the pack
-refuses is answered with the pack's sentence, at any stage.
+Fifth (c-813), with or without a card, so Bosun and Harbor run it too (no card on their
+line): the NEVER-RULES that were text alone, read by `keel/neverrules.py` as the shell
+reads the line. A kill by pattern (`pkill` and `killall` as a command, and `kill` fed by a
+lookup by name), since a pattern kill took down live sessions on 2026-09-07; a push to
+`main`, `master` or `next` (`flowfence.targets` reads the destinations, `refs/heads/`,
+`HEAD:`, aliases and `sh -c` included, in the cwd and every directory a `cd` on the line
+names, and a push it cannot read counts as every branch, which is refused too); and a change of a
+repository's visibility (`gh repo edit --visibility`, a `gh api` call that names `private`
+or `visibility` or writes to a `repos/` path, a `gh alias set` that edits a repo, for every
+repo). `kb flowpush` and the landing push inside their own processes, so the hook never
+sees them. Each refusal says what to do instead. Guards only refuse more: nothing here lets
+through what another check refuses.
+
+THE ORDER: first the `pgrep -f` loop, then the kill and visibility rules, then the pack's
+guard, then the hook's two push checks (shipping, a shared branch), which hold whatever the
+pack allowed, and last the never-push rule, so a house's push to a shared branch keeps the
+sentence that names `kb flowpush`. A push the pack refuses is answered with the pack's
+sentence, at any stage.
 
 ONE CLOCK: the harness stops this hook at twenty seconds (`house.hooks_for`), and a hook it
 stops refuses nothing. So `main` takes one deadline, `BUDGET_SECONDS` from its start: the
@@ -80,6 +96,25 @@ REFUSAL = ("a wait loop on `pgrep -f` never ends: the loop's own shell carries t
            "suite in the foreground (`make test`, Bash timeout up to 600000 ms), or start it "
            "with run_in_background and wait for its completion notice, or wait on a pid you "
            "can name: `while kill -0 <pid> 2>/dev/null; do sleep 5; done`.")
+
+# c-813: the branches no session pushes, whatever the card or the flow.
+NEVER_BRANCHES = frozenset(("main", "master", "next"))
+NEVER_PUSH = ("a push to main, master or next is never made from a session: work reaches them "
+              "only through the user's Approve outcome, and a granted move through `kb flowpush`. "
+              "A push this guard cannot read counts as one, so name the branch: "
+              "`git push origin HEAD:<your branch>`.")
+
+
+def never_refusal(command: str) -> str | None:
+    """The kill and visibility rules (c-813, `keel/neverrules.py`), which read only the command."""
+    from keel import neverrules                  # noqa: PLC0415
+    return neverrules.kill_refusal(command) or neverrules.visibility_refusal(command)
+
+
+def never_push(names: set) -> str | None:
+    """The never-push rule (c-813): a push to main, master or next, or one it cannot read."""
+    from keel import flowfence                   # noqa: PLC0415
+    return NEVER_PUSH if names & NEVER_BRANCHES or flowfence.EVERY in names else None
 
 
 # `git` as a word, then `push` as a word in the same simple command (`git -C x push`, `git
@@ -170,9 +205,9 @@ def pushes_of(command: str, cwd, timeout=GIT_READ_SECONDS) -> set:
     """What the command pushes (`flowfence.targets`), read before the board is asked, so a
     command that pushes nothing never waits on it; every branch when it cannot be read.
     `timeout`: each git read's clock, what is left of the hook's own when it has a deadline."""
-    from keel import flowfence                   # noqa: PLC0415
+    from keel import flowfence, neverrules       # noqa: PLC0415
     try:
-        return flowfence.targets(command, cwd, timeout=timeout)
+        return neverrules.push_targets(command, cwd, timeout=timeout)   # a `cd` followed (c-813)
     except Exception:  # noqa: BLE001 - an unread command that names git and push is a push
         return {flowfence.EVERY} if PUSH.search(command) else set()
 
@@ -184,13 +219,16 @@ def problem(command: str, card: str | None = None, cwd: str | None = None, pack=
     monotonic clock (`main` sets it); without one every part keeps its own clock."""
     if LOOP.search(command) and PGREP_FULL.search(command):
         return REFUSAL
+    said = never_refusal(command)
+    if said:
+        return said
+    git_clock = GIT_READ_SECONDS if until is None else (lambda: left(until, GIT_READ_SECONDS))
     if not card:
-        return None
+        return never_push(pushes_of(command, cwd, git_clock))
     said = pack_refusal(pack, card, command, cwd, left(until, PACK_SECONDS)) if pack else None
     if said:
         return said
     pushy = bool(PUSH.search(command))
-    git_clock = GIT_READ_SECONDS if until is None else (lambda: left(until, GIT_READ_SECONDS))
     names = pushes_of(command, cwd, git_clock)
     if not (pushy or names):
         return None
@@ -201,9 +239,10 @@ def problem(command: str, card: str | None = None, cwd: str | None = None, pack=
     if str(found.get("stage")) == "shipping":
         return SHIPPING.format(card=card)
     try:
-        return shared_refusal(found, command, cwd, names, git_clock)
+        said = shared_refusal(found, command, cwd, names, git_clock)
     except Exception as error:  # noqa: BLE001 - fail CLOSED for a push only
         return UNREAD_FLOW.format(card=card, why=str(error)[:200])
+    return said or never_push(names)
 
 
 def main() -> int:

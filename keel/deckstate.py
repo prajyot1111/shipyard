@@ -33,7 +33,8 @@ from keel import readings as readings_module
 from keel import (adapters, artifacts, boards, bosuncards, cardfiles, cardspec, console, consolejournal,
                   deckevents, deployask, drain, dropin, fetch, firstrun, harness, housejobs, landpush, livestrip, login, merging,
                   planfacts,
-                  planformat, planinline, readiness, receipt, repocommands, requests, reviewsettings, shipreplies, stuckcards,
+                  planformat, planinline, readiness, receipt, repocommands, requests, reviewsettings, segmentspec, shipreplies,
+                  stuckcards,
                   terms, tree,
                   where)
 from keel.board import Board, open_board
@@ -164,11 +165,12 @@ NOT_FETCHED = "not fetched yet"
 FETCH_FAILED = "not fetched yet: its fetcher failed (state/logs/fetch.log says why)"
 
 
-def segment_entry(directory: Path) -> dict | None:
+def segment_entry(directory: Path, spaces) -> dict | None:
     """One segment for the page. `fetched` is false for a segment that has a fetcher and no
     summary yet (c-742): it is installed and has never been fetched, and `fetch_said` is the
     page's words for that, which name a fetcher whose last run failed. A directory with
-    neither a summary nor a fetcher is not a segment the page can say anything about."""
+    neither a summary nor a fetcher is not a segment the page can say anything about.
+    `space` is the one its `segment.md` names, None when it names none of `spaces` (c-820)."""
     summary_path = directory / "summary.json"
     fetched = summary_path.is_file()
     if not fetched and not (directory / "fetch.py").is_file():
@@ -180,6 +182,7 @@ def segment_entry(directory: Path) -> dict | None:
     has_app = (directory / "app" / "index.html").is_file()
     entry = {"name": directory.name, "summary": summary, "has_app": has_app, "fetched": fetched,
              "app_url": f"/segments/{directory.name}/app/" if has_app else None,
+             "space": segmentspec.space_of(directory, spaces),
              "generated_at": summary.get("generated_at") or summary.get("rendered_at")}
     if not fetched:
         failed = (fetch.read_stamp(directory) or {}).get("state") == "failed"
@@ -198,7 +201,7 @@ def segments(cfg: Config) -> list[dict]:
                 found.setdefault(directory.name, directory)
     entries = []
     for name in sorted(found):
-        entry = segment_entry(found[name])
+        entry = segment_entry(found[name], cfg.spaces)
         if entry:
             entries.append(entry)
     return entries

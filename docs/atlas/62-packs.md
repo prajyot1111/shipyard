@@ -68,10 +68,12 @@ as every verb is run (`KEEL_HOME` set, `kb` on PATH). The pack prints `{"allow":
 `{"allow": false, "why": "<one sentence>"}`, and that sentence is the refusal the house
 reads (an `allow: false` with no sentence is still a refusal, with the hook's own words).
 
-**The order** in the hook: first the `pgrep -f` loop, then the pack's guard, then the hook's
-two push checks (a push at shipping, a push to a shared branch), which hold whatever the
-pack allowed. So a push the pack refuses is answered with the pack's sentence at any stage,
-and one it allows still meets the board.
+**The order** in the hook: first the `pgrep -f` loop, then the never-rules' kill and
+visibility checks, then the pack's guard, then the hook's two push checks (a push at
+shipping, a push to a shared branch), which hold whatever the pack allowed, and last the
+never-push check (c-813, [Houses](20-houses.md), "The never-rules, with or without a card").
+So a push the pack refuses is answered with the pack's sentence at any stage, and one it
+allows still meets the board.
 
 **One clock.** The harness stops the hook at twenty seconds, and a hook it stops refuses
 nothing. So the hook takes one deadline, 17 seconds from its start (`BUDGET_SECONDS`): the

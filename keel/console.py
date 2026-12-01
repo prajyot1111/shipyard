@@ -61,12 +61,10 @@ OPS = ("start", "stop", "restart")
 STALE_MARK = "wake_keeps_id"
 # The memory, in the order it is read: the index first, then what each file is for. It is
 # the install's `memory/bosun` (c-722, `memory_dir`); this is the checkout's own, read only
-# while the install has none.
+# while the install has none. These are pushed in full; the index names the files that are
+# pulled (`requests.md`, `runbook.md`), each with when to open it (c-812).
 MEMORY_DIR = Path("bosun") / "memory"
-MEMORY_FILES = ("MEMORY.md", "identity.md", "needs-you.md", "authority.md", "builder.md", "requests.md",
-                "asks.md", "runbook.md")
-# Read last, and only by the in-app builder (`keel/builder.py`): what is different for it.
-IN_APP_MEMORY = "in-app.md"
+MEMORY_FILES = ("MEMORY.md", "identity.md", "needs-you.md", "authority.md", "builder.md", "asks.md")
 DEFAULTS = {"host": None, "permission_mode": "auto", "context_window": 1_000_000,
             "compact_at": 70}
 # How much of the transcript's end is read for the last turn and its usage: a turn's
@@ -188,7 +186,7 @@ def memory_text(cfg: Config) -> str:
     file is headed by its full path, so Bosun knows where its memory lives."""
     parts = []
     directory = memory_dir(cfg)
-    for name in MEMORY_FILES + ((IN_APP_MEMORY,) if builder.in_app(cfg) else ()):
+    for name in MEMORY_FILES:
         path = directory / name
         if path.is_file():
             parts.append(f"<!-- {path} -->\n{path.read_text().strip()}\n")

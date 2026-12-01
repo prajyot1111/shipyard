@@ -422,7 +422,7 @@ store never opens a path a push named.**
 **From the house to the user.** The process that HAS the file reads it. `keel board push` walks
 its own ops first, and for each `path` op reads that file under the roots it is allowed to
 read (the card's own directory, and the working directory it is running in, which for a
-house IS its worktree; for the TALKER, its own folder `talker/` and nothing else), then
+house IS its worktree; for the TALKER, its own folder `<install>/talker/` and nothing else (c-812)), then
 stages the bytes for the store in process (`boardfiles.attach`).
 The store keeps a COPY under a name it generates (`<fingerprint>-<basename>`) in
 `state/cards/<id>/board-files/`, records it in `board.json`, and the row's **Download** is
@@ -432,7 +432,7 @@ plan or a context image). The `path` op keeps the original text only as the labe
 | The rule | Where it is held |
 |---|---|
 | Resolved BEFORE it is contained, so a symlink out of the worktree is refused rather than followed | `boardfiles.read_local` |
-| The talker reads only under `talker/`, and a relative path is read from its working directory when that is inside `talker/`, else from `talker/` itself (C2) | `boardfiles.local_roots`, `boardfiles.local_base` |
+| The talker reads only under `<install>/talker/`, and a relative path is read from its working directory when that is inside `<install>/talker/`, else from `<install>/talker/` itself (C2) | `boardfiles.local_roots`, `boardfiles.local_base` |
 | Never a credential, by the deck's own denylist | `artifacts.denied`, the same list the artifact route applies |
 | At most 16 MB, and at most 60 files on one board | `boardfiles.MAX_BYTES`, `boardfiles.MAX_FILES` |
 | A push whose file could not be read draws NOTHING | `boards.carry`, on the pushing side, where it can still be fixed |
@@ -557,7 +557,7 @@ is where the block is lifted, by `voice/harbor_voice/drawing.py`:
   `harbor_voice/index.py`'s is: `boardpen` imports `sentences`, `sentences` imports `hashlib`
   and `re`, and the dependency still runs one way (`keel/` never imports the gateway).
 - **The push is the VERB, not the store.** `keel board push --talker --file <ops>`, run as a
-  subprocess with `KEEL_HOME` passed explicitly and with `talker/` as its working
+  subprocess with `KEEL_HOME` passed explicitly and with `<install>/talker/` as its working
   directory (C2): Harbor's turns run there, so a relative path it writes is relative to
   there. Run from the checkout instead, the push says "nothing
   was drawn: <file> is not a file on this machine". Only the verb knows WHICH board this

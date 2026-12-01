@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-from keel import segmentspec
+from keel import deckstate, segmentspec
 
 ROOT = Path(__file__).resolve().parent.parent
 GOOD = "---\nname: {name}\nspace: personal\ncadence: hourly\n---\n\n# {name}\n"
@@ -33,6 +33,14 @@ class SegmentSpecTest(unittest.TestCase):
         for directory in sorted((ROOT / "segments").iterdir()):
             if directory.is_dir() and not directory.name.startswith((".", "_")):
                 self.assertEqual(segmentspec.check(directory, ["personal", "work"]), [], directory.name)
+
+    def test_the_deck_entry_carries_the_space_it_names(self):
+        """c-820: the deck shows a segment on its own space's side; one naming none, on both."""
+        work = self.segment(GOOD.replace("space: personal", "space: work"), name="leave")
+        bare = self.segment(None, name="bare")
+        self.assertEqual(deckstate.segment_entry(work, ["personal", "work"])["space"], "work")
+        self.assertIsNone(deckstate.segment_entry(bare, ["personal", "work"])["space"])
+        self.assertIsNone(deckstate.segment_entry(work, ["personal"])["space"], "a space this config lacks")
 
     def test_a_good_one_passes_with_each_optional_key(self):
         spec = GOOD.replace("---\n\n", "card-span: 2\nlogins: google-tts   # a note\n---\n\n")

@@ -328,7 +328,8 @@ class ReaderTest(unittest.TestCase):
         self.assertIn(yours, " ".join((PACK / "rules" / "house.md").read_text().split()))
         for name in ("62-packs.md", "20-houses.md"):
             said = " ".join((ROOT / "docs" / "atlas" / name).read_text().split())
-            self.assertIn("first the `pgrep -f` loop, then the pack's guard, then the hook's two push checks", said, name)
+            self.assertIn(("first the `pgrep -f` loop, then the never-rules' kill and visibility checks, then the pack's guard, "
+                           "then the hook's two push checks"), said, name)
 
     def test_a_refusal_is_one_sentence_naming_the_verb_and_the_way_that_is_the_house_s(self):
         for command, parts in {
@@ -428,7 +429,8 @@ class ThroughTheHookTest(unittest.TestCase):
                 self.assertEqual((done.returncode, done.stderr), (0, ""))
 
     def test_a_card_on_a_pack_with_no_guard_verb_is_not_read_by_this_one(self):
-        for command in ("gh pr merge 1", "gh api -X DELETE repos/o/r/x", "gh auth token"):
+        # (a write to a `repos/` path is a never-rule now, refused with no card, c-813)
+        for command in ("gh pr merge 1", "gh issue close 1", "gh auth token"):
             done = through_hook(command)
             self.assertEqual((done.returncode, done.stderr), (0, ""), command)
 

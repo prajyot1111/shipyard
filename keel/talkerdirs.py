@@ -11,6 +11,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import time
 from pathlib import Path
 
 from keel import claudejson, memoryroot
@@ -44,16 +45,37 @@ def seed_claude_json(source: Path | None, target: Path, cwd: Path) -> dict:
     return seeded
 
 
-def link_memory(paths: Paths) -> Path:
-    """Point the config dir's auto-memory path for the talker cwd at talker/memory/."""
-    link = paths.memory_link
+def link_memory(paths: Paths, link: Path | None = None) -> Path:
+    """Point the config dir's auto-memory path for the talker cwd (or `link`, another door's,
+    such as `paths.voice_memory_link`) at the talker's memory."""
+    link = link or paths.memory_link
     link.parent.mkdir(parents=True, exist_ok=True)
     if link.is_symlink():
         link.unlink()
     elif link.exists():
-        shutil.rmtree(link)
+        fold_into_memory(link, paths.memory_src)
     link.symlink_to(paths.memory_src, target_is_directory=True)
     return link
+
+
+def fold_into_memory(found: Path, memory: Path) -> None:
+    """A real directory where the link goes: Claude Code made it for a session that ran
+    before the link did, and the talker may have saved memory there (c-812 r1.F8). Its
+    files move into the talker's memory, never over one there: a name the memory already has
+    (its `MEMORY.md`, always) is kept as `<stem>.from-slot-<when><suffix>`, and each such
+    file is named in one printed line (r2). Only the emptied folders go."""
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    for path in sorted(p for p in found.rglob("*") if p.is_file()):
+        target = memory / path.relative_to(found)
+        if target.exists():
+            target = target.with_name(f"{target.stem}.from-slot-{stamp}{target.suffix}")
+            print(f"talker: kept {path} as {target}: the memory already has its name",
+                  flush=True)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.move(str(path), str(target))
+    for folder in sorted((p for p in found.rglob("*") if p.is_dir()), reverse=True):
+        folder.rmdir()
+    found.rmdir()
 
 
 def link_rules(paths: Paths) -> bool:
@@ -175,5 +197,6 @@ def rotate(paths: Paths, keep: int = KEEP_RUNS, source: Path | None = None) -> i
     paths.cwd.mkdir(parents=True, exist_ok=True)
     seed_trust(paths, source)
     link_memory(paths)
+    link_memory(paths, paths.voice_memory_link)    # the voice door's slot (c-812)
     prune_runs(paths, keep)
     return nxt

@@ -84,6 +84,18 @@ def dir_of(part: str, install: Path | None, code: Path) -> Path:
     return own if has(own, part) else Path(code) / CHECKOUT[part]
 
 
+def talker_home(install: Path | None, code: Path) -> Path:
+    """The talker's own folder (c-812): `<install>/talker`, outside every git repo, else the
+    checkout's `talker/`. A voice turn runs in it and Remote Control in its `home/<n>`.
+
+    OUTSIDE A REPO ON PURPOSE. Claude Code keys auto memory on the git repository a session
+    starts in, and loads every CLAUDE.md from the working directory up. A folder inside the
+    code checkout got the repo's empty memory slot and Keel's developer rulebook; one outside
+    any repo gets its own slot, which is the one `keel talker install` links to its memory.
+    """
+    return Path(install) / TALKER if install else Path(code) / TALKER
+
+
 def in_install(part: str, install: Path | None) -> bool:
     return has(install_dir(part, install), part)
 

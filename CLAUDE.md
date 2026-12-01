@@ -80,5 +80,7 @@ contract every builder follows now. The Atlas is the present tense of how it all
   split in `docs/layout.md` is being ignored.
 - No em-dashes anywhere (code comments, docs, commit messages): commas, colons,
   parentheses, or separate sentences.
-- Commit with the human's global git identity; never set a repo-local `user.name` or
-  `user.email`.
+- Commit with the human's global git identity, except in the public release repo, whose
+  commits carry only the GitHub no-reply address, set with `GIT_AUTHOR_*` and
+  `GIT_COMMITTER_*` on the command (`make drift` checks it there). Never set a repo-local
+  `user.name` or `user.email`.

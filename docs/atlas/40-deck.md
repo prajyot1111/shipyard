@@ -238,7 +238,7 @@ The document:
 - `usage`: two windows with used percentage, reset time and the file's age, read from the
   status line's tee'd usage file (`[machine] usage_file`, or `KEEL_USAGE_FILE`; none named,
   it reads unavailable).
-- `segments`: each segment's `summary.json`, plus whether it has an app and its URL; a segment with a fetcher and no summary yet is listed as `fetched: false` with `fetch_said` ([segments](70-segments-and-fetch.md), c-742).
+- `segments`: each segment's `summary.json`, plus whether it has an app and its URL; a segment with a fetcher and no summary yet is listed as `fetched: false` with `fetch_said` ([segments](70-segments-and-fetch.md), c-742); `space` is the one its `segment.md` names (None when it names no space this config has), and the page shows it only on that space's side, a None one on both (`K.spaceSegments`, c-820).
 - `spaces`: per space the adapter, the repos, the `options` schema, the `verbs` the
   inspector offers, the `topics` for grouping, the `counts` a filter chip shows, and
   `login`, the kept answer of the space's login probe (`{state, why, at, fix,

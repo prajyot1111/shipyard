@@ -39,7 +39,7 @@ import re
 import time
 from pathlib import Path
 
-from keel import artifacts, config as config_module, segments
+from keel import artifacts, config as config_module, memoryroot, segments
 from keel.config import Config
 
 # The Reply shape and the two builders the door already knows how to send, re-exported so a
@@ -195,20 +195,22 @@ def local_roots(cfg: Config | None, source: dict, cwd: Path | None = None) -> li
 
 
 def talker_root(cfg: Config | None) -> Path:
-    """THE TALKER'S OWN FOLDER, `talker/` in this checkout, and the only place a talker's
-    push may read a file from (C2). It used to be the working directory, which for the
-    voice gateway is the whole checkout, `state/` and the board database included."""
-    root = cfg.root if cfg is not None else config_module.package_root()
-    return Path(root) / "talker"
+    """THE TALKER'S OWN FOLDER, `<install>/talker` (c-812, `memoryroot.talker_home`), and
+    the only place a talker's push may read a file from (C2). It used to be the working
+    directory, which for the voice gateway is the whole checkout, `state/` and the board
+    database included."""
+    if cfg is None:
+        return memoryroot.talker_home(None, config_module.package_root())
+    return memoryroot.talker_home(getattr(cfg, "install_home", None), cfg.root)
 
 
 def local_base(cfg: Config | None, source: dict, cwd: Path | None = None) -> Path | None:
     """What a relative path in a push is read against: the working directory, except for
     a talker running outside its own folder, whose relative paths are its folder's.
 
-    Harbor's turns run in `talker/`, and its typed session in `talker/home/<n>`, so a
+    Harbor's turns run in `<install>/talker/`, and its typed session in its `home/<n>`, so a
     relative path it writes is relative to one of those. A push run from anywhere else (the
-    gateway's own working directory was the checkout) reads it against `talker/`.
+    gateway's own working directory was the checkout) reads it against that folder.
     """
     here = Path(cwd or Path.cwd())
     if source.get("kind") != "talker":

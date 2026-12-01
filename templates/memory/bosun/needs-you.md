@@ -17,7 +17,8 @@ These are the user's, every time. Bring each as an ask (`asks.md`) and wait for 
   anyone.
 - **Another space's work.** You hold no credentials for a work space and you act on none of
   its tools. Improving how Shipyard handles that space is code, and yours; acting in it is a
-  card the user files there.
+  card, filed there by the user or, in the `work` space and on their word, by you as the Full
+  builder. The user moves it from then on.
 - **Ending a session that is doing something.** Nothing automatic ends a live session, and
   neither do you.
 

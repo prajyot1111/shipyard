@@ -23,8 +23,10 @@ house and never more than him.
   write its authority files (never its settings). Work cards and the deploy tap stay his.
 - **Which builder** (`[builder]`, c-619, `keel/builder.py`). The above is the superuser's
   (the Board's `builder_superuser` switch). The in-app builder an install ships with may not
-  approve an outcome (landing is the user's tap), run `kb tested`, or file a card on a repo
-  outside `[builder] repos` (`Board.builds`).
+  approve an outcome (landing is the user's tap), run `kb tested`, or file a personal card on
+  a repo outside `[builder] repos` (`Board.builds`). In bypass it may file a work card, and
+  do nothing else to one (c-842, `refuse_create`), except, while it sits at inbox, set its
+  title, brief, topic, tracker_mode and design_doc and note it (c-863, `edits_work`).
 
 c-593 retired what came before builder mode: the console space (Bosun's own board), driving
 a personal card (`options.driver`), his grant over its gates (`options.grant`, `kb grant`)
@@ -44,6 +46,7 @@ from keel import views
 BOSUN = "bosun"
 HUMAN = "human"
 PERSONAL = "personal"
+WORK = "work"
 # The space Bosun's own board was until c-593. Its old cards stay on the board, done and
 # archived, and load like any other; no card is filed there again (`refuse_create`).
 RETIRED = "console"
@@ -78,6 +81,10 @@ SUPERUSER = "builder_superuser"
 # The Board switch for an install's builder in bypass (`[builder] mode = "bypass"`, his call,
 # 2026-10-03): it passes the plan and outcome gates of its own cards (`gate_approval`).
 BYPASS = "builder_bypass"
+# What the builder in bypass may set on a work card at inbox (c-863, `edits_work`): its words.
+# Both are allowlists: a field or an option key added later stays refused until he names it.
+WORK_INBOX_FIELDS = ("title", "brief", "topic")
+WORK_INBOX_OPTIONS = ("tracker_mode", "design_doc")
 IN_APP_LANDS = "landing is the user's tap: the in-app builder stages review, and Approve outcome lands it"
 
 
@@ -140,13 +147,20 @@ def refuse_verb(actor: str, verb: str) -> None:
 
 
 def refuse_create(space: str, options: dict | None, actor: str, builder: bool = False,
-                  repo: str | None = None, scope=None) -> None:
-    """No card is filed in the retired console space, by anyone (c-593); Bosun files only
-    personal cards, and only in builder mode. `scope` is the in-app builder's repos (None for
-    the superuser): it files no card on another repo (c-619)."""
+                  repo: str | None = None, scope=None, bypass: bool = False) -> None:
+    """No card is filed in the retired console space, by anyone (c-593); Bosun files
+    personal cards in builder mode, and the builder in bypass a work card too (c-842, his
+    word: create only, every other work act stays refused). `scope` is the in-app builder's
+    repos (None for the superuser): it files no personal card on another repo (c-619); a
+    work card's repo is checked against that space's, as anyone's is (`cli.refuse_unknown_repo`)."""
     if space == RETIRED:
         raise refused(f"the {RETIRED} space is retired (c-593): Keel's own work is a personal "
                       f"card with its repo")
+    if actor == BOSUN and space == WORK and builder and bypass:
+        if (options or {}).get("new_project"):      # it would skip the repo check (r1.F1)
+            raise refused("Bosun opens no new project in the work space: a work card names a "
+                          "repo that space lists")
+        return
     if actor == BOSUN and not (builder and space == PERSONAL):
         raise refused(f"Bosun files cards only in the personal space, in builder mode, not "
                       f"{space}" + ("" if builder else " (builder mode is off)"))
@@ -154,6 +168,20 @@ def refuse_create(space: str, options: dict | None, actor: str, builder: bool = 
     if actor == BOSUN and scope is not None and key and key not in scope:
         raise refused(f"the in-app builder files cards only on {', '.join(sorted(scope)) or 'no repo'}, "
                       f"not {key}")
+
+
+def refuse_work_source(actor: str, space: str, parent: str | None, source_space: str | None) -> None:
+    """A work card Bosun files has no `--parent` and no `--from` a card outside work (c-842):
+    a child would turn his card into a tracking card, and `--from` a card in another space
+    would inherit its repo, which the repo check at create does not read."""
+    if actor != BOSUN or space != WORK:
+        return
+    if parent:
+        raise refused(f"Bosun files a work card under no parent: {parent} would become a "
+                      f"tracking card, and that is his to split")
+    if source_space not in (None, WORK):
+        raise refused(f"Bosun files a work card from no {source_space} card: use --from only "
+                      f"with a work card")
 
 
 def refuse_tested(actor: str, board) -> None:
@@ -167,7 +195,24 @@ def housed(card) -> bool:
     return views.worker_of(card) == "house"
 
 
-def refuse_set(card, fields: dict, actor: str, builder: bool = False) -> None:
+def edits_work(card, fields: dict | None, builder: bool, bypass: bool) -> bool:
+    """True when the builder in bypass may make this edit to a work card (c-863, his word):
+    only while it sits at inbox, before any house starts it, and only its words: `fields`
+    named in WORK_INBOX_FIELDS, options keys in WORK_INBOX_OPTIONS. None is a note."""
+    if not (builder and bypass and card["space"] == WORK and card["stage"] == "inbox"):
+        return False
+    for name, value in (fields or {}).items():
+        if name == "options":
+            if not isinstance(value, dict) or not set(value) <= set(WORK_INBOX_OPTIONS):
+                return False
+        elif name not in WORK_INBOX_FIELDS:
+            return False
+    return True
+
+
+def refuse_set(card, fields: dict, actor: str, builder: bool = False, bypass: bool = False) -> None:
+    if actor == BOSUN and edits_work(card, fields, builder, bypass):
+        return
     if actor == BOSUN and not builds(card, builder):
         whose = "its worker is a house" if housed(card) else f"it is a {card['space']} card"
         raise refused(f"{card['id']}: {whose}, so Bosun changes no field of it "
@@ -193,8 +238,12 @@ def refuse_mark(actor: str, mark: str | None) -> None:
                       f"marks its own note or block")
 
 
-def refuse_note(card, actor: str, builder: bool = False) -> None:
-    """Bosun notes a card it builds (a personal card in builder mode), nothing else."""
+def refuse_note(card, actor: str, builder: bool = False, bypass: bool = False,
+                mark: str | None = None) -> None:
+    """Bosun notes a card it builds (a personal card in builder mode), and in bypass a work
+    card at inbox, never with a mark (c-863); nothing else."""
+    if actor == BOSUN and not mark and edits_work(card, None, builder, bypass):
+        return
     if actor == BOSUN and not builds(card, builder):
         raise refused(f"{card['id']} is not a card Bosun builds: Bosun writes no note on it")
 

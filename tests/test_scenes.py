@@ -1,8 +1,10 @@
-"""`demo/scenes/`: the demo's scene files, and the recorder's sweep and index (c-570).
+"""`demo/scenes/`: the demo's scene files, and the recorder's sweep and index (c-570), and
+`demo/record-day`, which records the whole day in order (c-809).
 
 No browser and no sandbox here: the recorder's pure parts (the sweep, the index, the filling
 of `{{key}}`) are held directly, and every scene file is put through the same checker the
-engine runs before a browser starts (`bin/keel-browser-steps.js`, with a bare node).
+engine runs before a browser starts (`bin/keel-browser-steps.js`, with a bare node). The day
+recorder is held by its refusals and its dry run, which never start a sandbox or a browser.
 """
 
 import importlib.machinery
@@ -12,6 +14,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 import unittest.mock
@@ -20,6 +23,7 @@ from pathlib import Path
 from tests.helpers import ROOT
 
 SCENES = ROOT / "demo" / "scenes"
+RECORD_DAY = ROOT / "demo" / "record-day"
 STEPS = ROOT / "bin" / "keel-browser-steps.js"
 NODE = shutil.which("node")
 PHONE = {"02", "06", "07", "10"}
@@ -245,6 +249,90 @@ class FillTest(unittest.TestCase):
         with self.assertRaisesRegex(record.RecordError, "demo/sandbox/run"):
             record.sandbox()
 
+
+class RecordDayTest(unittest.TestCase):
+    def run_day(self, *argv, env=None):
+        return subprocess.run([sys.executable, str(RECORD_DAY), *argv], capture_output=True, text=True,
+                              env={**os.environ, **(env or {})}, timeout=60)
+
+    def test_refuses_the_live_state_switch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            done = self.run_day("--home", tmp, env={"KEEL_LIVE_STATE": "1"})
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("never runs against the live board", done.stderr)
+
+    def test_refuses_a_sandbox_recorded_halfway(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".keel-sandbox").write_text("")
+            (home / "recordings").mkdir()
+            (home / "recordings" / "index.json").write_text(json.dumps({"version": 1, "scenes": {
+                "01-opening": {"takes": [], "kept": "take-1"}, "02-checkin": {"takes": [], "kept": None}}}))
+            done = self.run_day("--home", str(home))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("scenes 01 are kept and the rest are not", done.stderr)
+
+    def test_recording_needs_the_users_lines(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".keel-sandbox").write_text("")
+            done = self.run_day("--home", str(home))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("recording needs the user's lines", done.stderr)
+
+    def test_a_missing_line_is_named(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".keel-sandbox").write_text("")
+            (home / "line-1.wav").write_bytes(b"")
+            done = self.run_day("--home", str(home), "--voice", str(home))
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("has no line-2.wav, line-3.wav, line-4.wav", done.stderr)
+
+    def test_a_day_kept_on_an_older_seed_is_refused_not_skipped(self):
+        """r1.F2: eleven kept takes of an older day are no day to make a film from."""
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp)
+            (home / ".keel-sandbox").write_text("")
+            (home / "recordings").mkdir()
+            scenes = {f.stem: {"takes": [{"take": "take-1", "day": 1}], "kept": "take-1"} for f in scene_files()}
+            (home / "recordings" / "index.json").write_text(json.dumps({"version": 1, "day": 1, "scenes": scenes}))
+            done = self.run_day("--home", str(home))
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("recorded on day 1", done.stderr)
+        self.assertIn("record the day again on a fresh sandbox with --home", done.stderr)
+
+    def test_a_dry_run_plays_the_whole_day_in_order_and_nothing_else(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "sb"
+            voice = Path(tmp) / "voice"
+            voice.mkdir()
+            for n in range(1, 5):
+                (voice / f"line-{n}.wav").write_bytes(b"")
+            done = self.run_day("--home", str(home), "--voice", str(voice), "--dry-run")
+            self.assertFalse(home.exists(), "a dry run builds nothing")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        said = [line.removeprefix("record-day: ").replace(f"{ROOT}/demo/sandbox/run ", "run ")
+                .replace(f"{ROOT}/", "").replace(tmp, "T") for line in done.stdout.splitlines()]
+        card = "--set card=c-DRYRUN"
+        mic = [f"run demo/scenes/harbor mic T/voice/line-{n}.wav T/sb/recordings/mic/line-{n}.wav" for n in range(1, 5)]
+
+        def heard(name):
+            return [f"run demo/scenes/harbor capture {name} take-1", f"run demo/scenes/record --sweep {name} take-1"]
+        self.assertEqual(said, [
+            "demo/sandbox/setup --home T/sb --port 8890",
+            "start deck: keel serve", "start drain: keel drain", "start voice: demo/scenes/harbor gateway --fresh",
+            *mic,
+            "run demo/seed morning",
+            "run demo/scenes/record 01", "run demo/scenes/record 02", *heard("02-checkin"),
+            "run demo/scenes/record 03", "run demo/scenes/record 04",
+            "run kb list --space work", "the export card is c-DRYRUN",
+            f"run demo/scenes/record 05 {card}", f"run demo/scenes/record 06 {card}", *heard("06-journey"),
+            f"run demo/scenes/record 07 {card}", *heard("07-midbuild"), f"run demo/scenes/record 08 {card}",
+            "run demo/seed breaks", f"run demo/scenes/record 09 {card}",
+            "run demo/seed evening", f"run demo/scenes/record 10 {card}", *heard("10-evening"),
+            f"run demo/scenes/record 11 {card}",
+        ])
 
 if __name__ == "__main__":
     unittest.main()

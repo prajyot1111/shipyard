@@ -459,7 +459,7 @@ the entry points stay small:
 `packs/sandbox/` (the example pack, c-617) is a second adapter that answers every verb above in the same JSON
 shapes, with no credential and no network: its code host and its tracker are JSON files
 under a sandbox directory, and its repos are clones of bare origins on the same disk. It
-exists for the demo video (c-568), which is recorded on a Keel of its own, and it is the
+exists for the demo (c-568), which is recorded on a Keel of its own, and it is the
 example of an adapter an open-source Keel can ship. Its tests (`tests/test_sandbox.py`) hold
 each verb to the keys the work adapter's tests pin (copied there as literals, so a key the work
 adapter adds is not noticed), then hand the answer to the engine's own reader
@@ -538,7 +538,7 @@ None of the five ever sits at `assigned`, where the sandbox's running drain woul
 each feature card is filed straight at `building`, and each review card goes from the
 fetcher's `inbox` to `building` in one move, the user's tap.
 Their two pull requests take api #13 and web #32, so the export card's drafts are api #14 and
-web #33, and Bosun's fix card is c-9218: the film's cut names those. After `morning` and after `evening` it checks what Harbor
+web #33, and Bosun's fix card is c-9218: a film's overlays name those. After `morning` and after `evening` it checks what Harbor
 would read (the two reviews and the plan; then nothing, with the export card and the two parallel
 features shipping) and
 fails if it is not that. Run again, a phase changes nothing it already did, and one that
@@ -548,8 +548,8 @@ stopped halfway is finished: each step is taken only from the stage before it.
 `NN-name.json`, which is a `keel-browser video` file ([houses](20-houses.md), "The one
 browser tool") with three keys more: `start` (the deck path it opens on), `seed` (the phase
 the board must be at) and `harbor` (the lines the user says in it). Desktop scenes are 1920x1080,
-the phone scenes (2, 6, 7, 10) 390x844, all at 2x. Scenes 4 and 11 end with steps the film
-does not show and the short cuts do (c-807): the board as a kanban and the reviews after the
+the phone scenes (2, 6, 7, 10) 390x844, all at 2x. Scenes 4 and 11 end with steps of their
+own (c-807), for a film that wants them: the board as a kanban and the reviews after the
 export card starts ("the board", "the reviews"), and the day's kanban, done included ("the day").
 
 - `demo/sandbox/run demo/scenes/record <NN> [--set card=c-92NN]` plays one take into
@@ -577,9 +577,8 @@ export card starts ("the board", "the reviews"), and the day's kanban, done incl
   pinned to the engine the page's provenance line says spoke live (Google or kokoro-onnx),
   and refused rather than spoken in another voice; a page that names none gets no audio.
   Both the written answer (`NN.txt`) and the spoken one (`NN.said.txt`) are swept.
-- The recordings are edited into the film by `demo/video/`, and `demo/build` plays the
-  whole day in order: [the demo video](65-demo.md). The public release leaves `demo/video/`
-  and `demo/music/` out, so there the film cannot be built.
+- A demo film is an HTML film drawn over the kept takes' stills and Harbor's captured
+  answers, and `demo/record-day` plays the whole day in order: [the demo](65-demo.md).
 - `demo/sandbox/run demo/scenes/sheet <dir>` draws a contact sheet, one frame per scene
   from each kept take (the still the scene file names as `hero`), and `recordings/index.md`
   says the same index for a person.

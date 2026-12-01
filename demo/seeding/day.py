@@ -48,10 +48,10 @@ COLLEAGUES = {"Maya Chen": {"id": "maya", "name": "Maya Chen"},
               "Robin": sb_card.ME}
 EXPORT_TITLE = "Add CSV export to the reports page"
 # The version of the day this seed draws, written into the recordings index so every take
-# recorded on it says which day it shows (`demo/scenes/record`), and the edit refuses a take
-# of another (DAY in demo/video/src/cut.js, which must match). Bump it with any change a
-# take shows: 2 is c-807's parallel day (five more cards, the export drafts at api #14 and
-# web #33, the fix card c-9218); a take with none is from before it.
+# recorded on it says which day it shows (`demo/scenes/record`), and `demo/record-day` refuses
+# a day kept on another. Bump it with any change a take shows: 2 is c-807's parallel day (five more
+# cards, the export drafts at api #14 and web #33, the fix card c-9218); a take with none
+# is from before it.
 DAY_VERSION = 2
 
 

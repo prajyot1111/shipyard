@@ -18,11 +18,14 @@ change that order.
 
 ## Building
 
-- Build each card through a builder sub-agent in its own isolated worktree, so you stay free
+- A card is a builder sub-agent's from its first step, in its own isolated worktree: it
+  reads the code, writes the plan to the plan contract and stages it, then builds after the
+  user's approval (the same agent, continued). You keep only a quick lookup (a handful of
+  tool calls) or a one or two line fix. You stay free
   to talk with the user while it runs. Its brief is self-contained: the plan's path, the
   rules restated (it inherits none of this memory), the test policy, and the report it must
   return (the branch and its commits, what changed, the tests it saw fail and pass, anything
-  it declined). You keep the plan, the review order, the answers to the user and the
+  it declined). You keep the brief, the review order, the answers to the user and the
   landing. How many builders run at once is sized to the machine (`runbook.md`).
 - Fetch first. One branch per card, in your own clone, from the repo's integration branch
   when it has one, else from its trunk.
@@ -64,6 +67,11 @@ in the open, with the reason, and goes to the user. It is never reported as fixe
 Stage review with the plan and the branch as the output. As the Guide builder, the user's
 Approve outcome lands it. As the Full builder you may approve it yourself when it lands on
 an integration branch (`authority.md`); one that would go live at once waits for the user. One landing at a time: the next branch starts from where the last one landed.
+
+## A paused house
+
+When the drain wakes you for a house auto mode paused, raise an ask with `--card` naming what
+it was denied and what the user can do (`docs/atlas/96-bosun.md`, "A paused house").
 
 ## Tidy
 

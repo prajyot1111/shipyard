@@ -1,6 +1,7 @@
 """`keel talker`: URL parsing against the recorded server log, the plist, one owner's
 memory index, the config dir's settings shape, and start/url/status/stop against a fake claude."""
 
+import io
 import json
 import os
 import plistlib
@@ -75,9 +76,9 @@ class PlistTest(unittest.TestCase):
         self.assertEqual(path[:3], ["/Users/me/.local/bin", "/opt/homebrew/bin", "/x/keel/bin"])
 
     def test_command_shapes(self):
-        self.assertEqual(talker.command(), ["claude", "remote-control", "--name", "Harbor", "--capacity", "1"])
-        self.assertEqual(talker.command(SESSION),
-                         ["claude", "remote-control", "--name", "Harbor", "--session-id", SESSION])
+        door = ["claude", "remote-control", "--name", "Harbor", "--permission-mode", "auto"]
+        self.assertEqual(talker.command(), door + ["--capacity", "1"])
+        self.assertEqual(talker.command(SESSION), door + ["--session-id", SESSION])
 
     def test_the_server_runs_on_the_pinned_converse_model(self):
         # J-4: with no model the server ran on the config dir's (the account's) default.
@@ -98,6 +99,9 @@ class PlistTest(unittest.TestCase):
         # auto-memory slug carries the run number.
         self.assertEqual(self.paths.memory_link,
                          Path("/x/keel/spaces/harbor/.claude/projects/-x-keel-talker-home-1/memory"))
+        # A voice turn runs in the talker's folder itself, so its door has a slot of its own.
+        self.assertEqual(self.paths.voice_memory_link,
+                         Path("/x/keel/spaces/harbor/.claude/projects/-x-keel-talker/memory"))
 
 
 class SeedTest(unittest.TestCase):
@@ -177,9 +181,11 @@ class MemoryIndexTest(unittest.TestCase):
 
 class InstallStateTest(unittest.TestCase):
     """c-711: under an install's config every file the talker keeps is in the install's
-    state, and only the run dirs, the config dir and the memory stay with the code."""
+    state, and only the config dir stays with the code. c-812: its folders are the
+    install's too, outside every repo, so neither door loads the checkout's CLAUDE.md or
+    its repo's memory slot."""
 
-    def test_the_talkers_files_are_the_installs_and_its_folders_the_checkouts(self):
+    def test_the_talkers_files_and_folders_are_the_installs(self):
         from keel import config as config_module
         with tempfile.TemporaryDirectory() as tmp:
             install = Path(os.path.realpath(tmp)) / "install"
@@ -194,14 +200,15 @@ class InstallStateTest(unittest.TestCase):
                 [paths.cwd_pointer, paths.session_file, paths.handoff_file, paths.pid_file, paths.log],
                 [state / "talker-cwd", state / "talker.session", state / "talker-handoff",
                  state / "talker.pid", state / "logs" / "talker.log"])
-            self.assertEqual(paths.run_base, cfg.root / "talker" / "home")
+            self.assertEqual(paths.home_dir, install / "talker")
+            self.assertEqual(paths.run_base, install / "talker" / "home")
             self.assertEqual(paths.config_dir, cfg.root / "spaces" / "harbor" / ".claude")
             # No pointer was carried over: the first start is run dir 1, whatever number the
             # old state had reached.
-            self.assertEqual(paths.cwd, cfg.root / "talker" / "home" / "1")
+            self.assertEqual(paths.cwd, install / "talker" / "home" / "1")
             state.mkdir()
             (state / "talker-cwd").write_text("7\n")
-            self.assertEqual(paths.cwd, cfg.root / "talker" / "home" / "7")
+            self.assertEqual(paths.cwd, install / "talker" / "home" / "7")
 
 
 class ConfigDirTest(unittest.TestCase):
@@ -220,14 +227,40 @@ class ConfigDirTest(unittest.TestCase):
         secrets = {"Read(//home/ubuntu/keel/state/human.token)", "Bash(*human.token*)",
                    "Read(//home/ubuntu/keel/state/house.key)", "Bash(*house.key*)",
                    "Read(//**/human.token)", "Read(//**/house.key)"}
-        self.assertEqual(set(deny) - set(mcp), {"Agent(fork)"} | secrets)
+        self.assertEqual(set(deny) - set(mcp) - set(self.never_rules()), {"Agent(fork)"} | secrets)
         self.assertNotIn("allow", self.settings()["permissions"])
+
+    @staticmethod
+    def never_rules() -> list[str]:
+        """c-813: its own settings, rulebook and guard not editable by itself, and the never-rules."""
+        paths = ("//**/spaces/harbor/.claude/settings.json", "//**/spaces/harbor/.claude/CLAUDE.md",
+                 "//**/memory/talker/CLAUDE.md", "//**/talker/home/**/.claude/**",
+                 # the rulebook through its memory link and the checkout's fallback, and the guard
+                 "//**/spaces/harbor/.claude/projects/*/memory/CLAUDE.md", "//**/talker/memory/CLAUDE.md",
+                 "//**/bin/keel-house-guard",
+                 # the code the guard runs: a broken module makes it fail open (r2 fix check)
+                 "//**/keel/*.py", "//**/keel/**/*.py", "//**/keel/**/*.pyc", "//**/bin/**")
+        tools = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+        edits = [f"{tool}({path})" for path in paths for tool in tools]
+        bash = ["Bash(*spaces/harbor/.claude/settings.json*)", "Bash(*harbor/.claude/CLAUDE.md*)",
+                "Bash(*memory/talker/CLAUDE.md*)", "Bash(*talker/home/*/.claude/*)",
+                "Bash(*harbor/.claude/projects/*/memory/CLAUDE.md*)", "Bash(*talker/memory/CLAUDE.md*)",
+                "Bash(*keel-house-guard*)", "Bash(*keel/*.py*)"]
+        from keel import builderauto
+        return (edits + bash + list(builderauto.VISIBILITY_DENY) + list(builderauto.PUSH_DENY)
+                + list(builderauto.KILL_DENY))
+
+    def test_it_may_not_rewrite_its_own_settings_or_rulebook(self):
+        deny = self.settings()["permissions"]["deny"]
+        self.assertEqual([rule for rule in self.never_rules() if rule not in deny], [])
 
     def test_guard_hook_on_bash_and_push_notifications(self):
         settings = self.settings()
         bash = [h for h in settings["hooks"]["PreToolUse"] if h["matcher"] == "Bash"]
         self.assertEqual(len(bash), 1)
         self.assertIn("guard-stack-invariants.py", bash[0]["hooks"][0]["command"])
+        # c-813: and Keel's house guard with no card, its card-free part
+        self.assertIn('"$KEEL_HOME/bin/keel-house-guard"', bash[0]["hooks"][1]["command"])
         self.assertTrue(settings["agentPushNotifEnabled"])
 
 
@@ -411,6 +444,27 @@ class RunDirTest(unittest.TestCase):
         self.pointer().write_text("garbage")
         self.assertEqual(self.paths.run_index(), talker.FIRST_RUN)
 
+    def test_after_a_rotation_start_leaves_both_doors_linked_to_the_installs_memory(self):
+        """c-812 r1.F7: a rotation, then a start, in an install: the run dir's slot and the
+        voice folder's slot both resolve to the install's memory, whatever made the first."""
+        install = self.root / "install"
+        memory = install / "memory" / "talker"
+        memory.mkdir(parents=True)
+        (memory / "MEMORY.md").write_text("# index\n")
+        paths = talker.Paths(root=self.root, state_dir=self.root / "state", install=install)
+        talker.rotate(paths, source=self.nosource)
+        paths.voice_memory_link.unlink()          # as a `keel talker shell` leaves it
+        child = mock.Mock(pid=4242)
+        child.wait.return_value = 0
+        with mock.patch.object(talker, "spawn", return_value=child), \
+                mock.patch.object(talker, "relay_output"), mock.patch.object(talker, "forward_signals"), \
+                mock.patch("sys.stdout", new_callable=io.StringIO):
+            self.assertEqual(talker.start(paths), 0)
+        for link in (paths.memory_link, paths.voice_memory_link):
+            self.assertTrue(link.is_symlink(), link)
+            self.assertEqual(link.resolve(), memory.resolve())
+        self.assertEqual(paths.cwd.parent, install / "talker" / "home")
+
     def test_rotate_bumps_the_pointer_relinks_memory_and_seeds_trust(self):
         new = talker.rotate(self.paths, source=self.nosource)
         self.assertEqual(new, 2)
@@ -502,7 +556,8 @@ class VerbArgvTest(unittest.TestCase):
         paths = talker.Paths(root=Path("/x/keel"), state_dir=Path("/x/keel/state"))
         self.assertEqual(
             talker.shell_incantation(paths),
-            "cd /x/keel/talker/home/1 && CLAUDE_CONFIG_DIR=/x/keel/spaces/harbor/.claude claude")
+            "cd /x/keel/talker/home/1 && CLAUDE_CONFIG_DIR=/x/keel/spaces/harbor/.claude "
+            "claude --permission-mode auto")
 
 
 class UpkeepTest(unittest.TestCase):

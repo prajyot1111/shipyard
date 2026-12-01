@@ -142,7 +142,7 @@ class FoldTest(unittest.TestCase):
 
     def test_the_segments_carry_a_headline_and_survive_having_no_tiles(self):
         self.assertEqual(self.doc["segments"][0], {"name": "daybook",
-                                                   "headline": "New since last look 4"})
+                                                   "headline": "New since last look 4", "space": None})
         self.assertEqual(self.doc["segments"][1]["headline"], "")
 
     def test_the_topics_come_through_for_the_refine(self):

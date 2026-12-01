@@ -45,16 +45,18 @@ class GuardTest(unittest.TestCase):
         for stage, refused in (("shipping", True), ("building", False)):
             # what `kb flowinfo` answers: at shipping a flow with a shared branch, which the
             # shipping rule refuses before it is read; at building one that shares nothing,
-            # since `/wt` is not a worktree here and an unread push counts as every branch
+            # since `/wt` is not a worktree here and an unread push counts as every branch.
+            # At building the unread ones are still refused, by the never-push rule (c-813),
+            # never with the shipping sentence.
             shared = ["dev"] if stage == "shipping" else []
             flow_info = {"card": "c-1", "space": "work", "stage": stage, "shared": shared, "grant": None}
             with mock.patch.object(self.guard, "card_of", return_value=flow_info) as asked:
                 for command in pushes:
                     with self.subTest(stage=stage, command=command):
                         said = self.guard.problem(command, "c-1")
-                        self.assertEqual(bool(said), refused)
-                        if refused:
-                            self.assertIn("only the user's Ship pushes", said)
+                        unread = "/wt" in command and not refused
+                        self.assertEqual(bool(said), refused or unread)
+                        self.assertEqual("only the user's Ship pushes" in (said or ""), refused)
                 self.assertEqual(asked.call_count, len(pushes))
 
     def test_other_commands_never_read_the_board(self):
@@ -68,8 +70,11 @@ class GuardTest(unittest.TestCase):
         with mock.patch.object(self.guard, "card_of", side_effect=RuntimeError("no board")):
             self.assertIn("could not be read", self.guard.problem("git push", "c-1"))
 
-    def test_without_a_card_id_it_is_the_old_guard(self):
-        self.assertIsNone(self.guard.problem("git push", None))
+    def test_without_a_card_id_only_the_card_free_part_holds(self):
+        with mock.patch.object(self.guard, "card_of") as asked:
+            self.assertIsNone(self.guard.problem("git push origin feature/x", None))
+            self.assertIn("main, master or next", self.guard.problem("git push", None))  # unread (c-813)
+        asked.assert_not_called()
 
 
 def git(cwd, *args):

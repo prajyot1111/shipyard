@@ -614,7 +614,7 @@ class SeedTest(SandboxCase):
         # never a house: no session on any of the five, so the drain never started one
         sessions = {t: json.loads(self.verb("kb", "show", ids[t], "--json")).get("session_id") for t in five}
         self.assertEqual(sessions, dict.fromkeys(five))
-        # the numbers the film's overlays name (demo/video/src/cut.js): the fix card, both drafts
+        # the numbers a film's overlays name: the fix card, both drafts
         self.assertEqual(said["breaks"]["fix"], "c-9218")
         for repo, number in (("api", 14), ("web", 33)):
             draft = json.loads((self.home / "host" / repo / f"{number}.json").read_text())
@@ -628,8 +628,7 @@ class WordsTest(unittest.TestCase):
     @staticmethod
     def demo_texts() -> dict[str, str]:
         """Every text file git would carry under the adapter and demo/, as `make drift` reads
-        them: tracked or untracked-but-not-ignored, so the edit's node_modules/, its rendered
-        media and its public/ copies never count, and binary files (the music) are skipped."""
+        them: tracked or untracked-but-not-ignored, and binary files are skipped."""
         listed = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "--", "packs/sandbox", "demo"],
                                 cwd=ROOT, capture_output=True, text=True, check=True).stdout.split()
         texts = {}
@@ -653,8 +652,6 @@ class WordsTest(unittest.TestCase):
     def test_nothing_the_demo_shows_carries_an_em_dash(self):
         texts = self.demo_texts()
         self.assertEqual([name for name, text in texts.items() if chr(0x2014) in text], [])
-        if (ROOT / "demo" / "video").is_dir():        # the public release leaves it out (c-804)
-            self.assertIn("demo/video/src/cut.js", texts)
 
 
 if __name__ == "__main__":

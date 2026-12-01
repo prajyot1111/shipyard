@@ -6,7 +6,7 @@ The drain blocks a house that auto mode paused on a permission prompt, marked
 once: `kb console wakes` lists the paused cards whose pause Bosun has not been told of, the
 drain on Bosun's machine tells it (`consolewake.wake`, only when it is idle), and records a
 `wake` event on each card with `kb console woke`, so one pause wakes it once. Bosun then
-raises an ask naming the card (`bosun/memory/builder.md`, "A paused house").
+raises an ask naming the card (`builder.md` in its memory, "A paused house").
 
 TELLING BOSUN (c-734). The same wake carries the work the user hands Bosun from the deck: a
 card the page files for Bosun to work with the user (a repo's or a space's CLAUDE.md draft,

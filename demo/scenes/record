@@ -2,7 +2,7 @@
 """Record one take of one scene against the sandbox deck, sweep it, and index it.
 
     demo/sandbox/run demo/scenes/record <scene> [--set k=v ...] a new take, e.g. `04` or `04-start`
-    demo/sandbox/run demo/scenes/record <scene> --keep <take>   mark which take the edit uses
+    demo/sandbox/run demo/scenes/record <scene> --keep <take>   mark which take the film uses
     demo/sandbox/run demo/scenes/record --sweep <scene> <take>  sweep again (after Harbor's text lands)
     demo/sandbox/run demo/scenes/record --index                 print the index
 
@@ -17,8 +17,8 @@ mic` made of it under `recordings/mic/`. A take is `recordings/NN-name/take-K/`:
 `clip.stills/`, `clip.timeline.json`, `sweep.json`, and `harbor/` when Harbor spoke
 (`demo/scenes/harbor` writes that). `recordings/index.json` names every take and the kept one,
 and each take's row carries `day`, the version of the seeded day it was recorded on (the seed
-writes it into the index as `day`, `demo/seeding/day.py` DAY_VERSION), so the edit refuses a
-take of an older day. A resweep keeps the take's own `day`.
+writes it into the index as `day`, `demo/seeding/day.py` DAY_VERSION), so `demo/record-day`
+refuses a day kept on an older seed. A resweep keeps the take's own `day`.
 
 THE SWEEP. Every step's page text (the timeline's `text`) and every Harbor answer's text is
 matched against every pack's `drift-terms`, the word list `make drift` greps with, and against
@@ -137,7 +137,7 @@ def save_index(home: Path, index: dict) -> None:
 
 def index_md(index: dict) -> str:
     """The same index for a person: one line per take, the kept one marked."""
-    lines = ["# Recordings", "", "One folder per scene, one per take; the kept take is the one the edit uses.", ""]
+    lines = ["# Recordings", "", "One folder per scene, one per take; the kept take is the one the film uses.", ""]
     for name, row in sorted(index["scenes"].items()):
         lines.append(f"## {name}")
         for t in row["takes"]:

@@ -17,13 +17,55 @@ to the same log and nothing reads the pane.
 |---|---|
 | Rulebook | the install's `memory/talker/CLAUDE.md` (c-722 landing B, `talker.Paths.rules_src`), the shipped `templates/memory/talker/CLAUDE.md` while the install has none of its own, but only for a memory `shipyard init` seeded from that template, told by its seeding record (`memoryroot.seeded`, r3.F4), never by a shared file name (an owner's own memory gets no rulebook, and `keel talker install` says to run the move); the config dir's `CLAUDE.md` is linked to it by `keel talker install` and at every talker start (`talker.link_rules`), which replace only a missing entry, a dangling link or a link Keel made, and say what they kept (`talkerdirs.rules_note`); a file, or a link pointed elsewhere on purpose, is never replaced |
 | Skills | the links the install records in `memory/talker/skills.json` (c-725), made in the config dir's `skills/` by `keel talker install` and at every start (`talkerdirs.link_skills`), never over an entry there |
-| Config dir, denies | `spaces/harbor/.claude/`; `settings.json` denies Read of any `human.token` and `house.key` by file name, wherever the config's state dir is (c-711) |
-| Working directory | a numbered run dir under `talker/home` (see "The run directory rotates" below) |
-| Memory, canonical | the install's `memory/talker/` (c-722, `talker.Paths.memory_src`), the checkout's `<checkout>/talker/memory/` only while the install holds none; the injected path inside the config dir is a symlink to it, made by `keel talker install` and remade for the new cwd on every reset |
+| Config dir, denies | `spaces/harbor/.claude/`; `settings.json` denies Read of any `human.token` and `house.key` by file name, wherever the config's state dir is (c-711), and its own authority and a visibility change (c-813, "Its deny list" below) |
+| Working directory | the talker's own folder, `<install>/talker` (`memoryroot.talker_home`, c-812), outside every git repo (a checkout with no install: its `talker/`): Remote Control runs in a numbered run dir under its `home/` (see "The run directory rotates" below), a voice turn in the folder itself (`TALKER_CWD`); see "What a session loads" below |
+| Memory, canonical | the install's `memory/talker/` (c-722, `talker.Paths.memory_src`), the checkout's `<checkout>/talker/memory/` only while the install holds none; the injected path inside the config dir is a symlink to it, made by `keel talker install` for both doors (the run dir's, and the voice folder's, `Paths.voice_memory_link`, c-812), remade for the new cwd on every reset, and made by `start` for a run dir that has none |
 | Memory, for a new install | `templates/memory/talker/`: the neutral set `shipyard init` seeds a new install with, once ([Bosun](96-bosun.md), "Where the memory lives") |
+| Permission mode | `auto` at every door (c-842, `talker.PERMISSION_MODE`): the server through `remote-control --permission-mode`, which hands it to each session it spawns; the terminal door (`talker.shell_argv`); the voice door by its own flag. The deny list and the guard hooks run first in any mode. Claude Code's classifier decides what no rule settles. Whether auto mode can still prompt on the phone is unconfirmed: `remote-control` takes no `--permission-prompts` |
 | Runtime verbs | `keel/talker.py`, routed from `keel talker <verb>` |
 | Service | `dev.keel.talker.plist` in the install's `services/` (`Config.services_dir`, c-722; a checkout with no install, its `etc/`) (Linux: `dev.keel.talker.service`), written by `install`, loaded only with `--load`, through `keel/service.py`; it carries `KEEL_CONFIG` when the config it was installed from is not the checkout's own, and its files then live in that config's state (c-711, "The talker's files move with its config") |
 | Runtime files | `state/logs/talker.log`, `state/talker.pid`, `state/talker.session`, the run-dir pointer `state/talker-cwd`, the reset breadcrumb `state/talker-handoff`, the run's memory stamp `state/talker-memory` and its sessions' last turn events `state/talker-turn` (c-538) |
+
+### What a session loads (c-812)
+
+Claude Code decides two things from the folder a session starts in
+(code.claude.com/docs/en/memory):
+
+- **Its auto memory** is keyed by the git repository: every folder inside one repo shares
+  the repo's slot, `<config dir>/projects/<the repo root, slugged>/memory/`. Outside a git
+  repo the folder itself is the key. Only that slot's `MEMORY.md` is read at the start, its
+  first 200 lines or 25 KB.
+- **Its CLAUDE.md files** are the config dir's own, plus every `CLAUDE.md` and
+  `.claude/CLAUDE.md`, and `.claude/rules/*.md`, in the working directory and each directory
+  above it. `claudeMdExcludes` in any settings layer skips files by absolute-path glob.
+
+Until c-812 both doors ran inside the code checkout (`talker/home/<n>` and `talker/`). So
+both got the repo's empty slot and never the index `keel talker install` linked per folder,
+and both loaded the checkout's developer `CLAUDE.md`. Both now run in `<install>/talker`,
+outside any repo, so each reads its own linked slot and no repo rulebook. The folder is still
+under the user's home, so the user's own `~/.claude/CLAUDE.md` and `~/.claude/rules/` would
+load as project files of the home directory: `spaces/harbor/.claude/settings.json` excludes
+them with home-agnostic globs (`/Users/*/.claude/CLAUDE.md`, `/Users/*/.claude/rules/**`,
+and the same under `/home/*`). A glob's `*` does not cross a `/`, so the config dir's own
+`CLAUDE.md`, the rulebook link, is not matched. So Harbor reads its rulebook and its index,
+and no repo's or user's rulebook. The globs cover only those two home files: any other
+`CLAUDE.md` in the walk-up directories (a `<home>/CLAUDE.md`, an `<install>/CLAUDE.md`) still
+loads, and so do the `.claude` files of a home outside `/Users` and `/home`.
+
+Probed on 2026-10-25 with `claude -p` under a non-Harbor config dir: a folder outside any
+repo read the `MEMORY.md` linked at its own slug; a folder two levels inside a scratch repo
+read the repo root's slot and the repo's `CLAUDE.md`; a `--settings` file with these globs
+dropped the home files and kept a `.claude/CLAUDE.md` deeper in the tree.
+
+The first start in the new folder is a fresh conversation, as a rotation is; the pointer
+keeps counting. The old run dirs under `<checkout>/talker/home` are left for the user to
+remove. Going live is `keel talker install --load` and a restart of the voice gateway, the
+user's.
+
+**Harbor's memory and this code go live together.** The memory names the new folder (a board
+file comes from `~/shipyard/talker`), and the code before c-812 reads a talker's files only
+under the checkout's `talker/`. So the memory repo's landing is approved after the keel
+deploy, and the install and the restart follow at once.
 
 **What it is allowed to be.** It answers like the user is on a phone, away from the desk
 and unable to intervene: brief, concrete, one screen or less, leading with the thing the user can
@@ -43,6 +85,33 @@ deck's human token. Its rulebook says so, and the token is the mechanism.
 that reach it are the account-level connectors ever connected on the account, plus the
 browser extension. Those are the deny list, along with `Agent(fork)`. A new connector on
 the account has to be added there.
+
+**It may not rewrite its own authority** (c-813). The deny list also refuses Edit, Write,
+MultiEdit and NotebookEdit on its committed `settings.json`, on the config dir's `CLAUDE.md`,
+on the rulebook it links to (`memory/talker/CLAUDE.md`, the CLAUDE.md of the
+checkout's fallback memory dir, talker/memory, and the same file through its memory link,
+`spaces/harbor/.claude/projects/*/memory/CLAUDE.md`), on any project `.claude/` in a run dir
+(`talker/home/**/.claude/**`), which Claude Code would also read, and on the code the house
+guard runs: every Python file of a checkout's `keel/` package (`//**/keel/**/*.py`, its
+`.pyc` too) and everything under `bin/`, since the guard imports a chain of modules
+(`keel/neverrules.py`, `keel/flowfence.py` and what they import) and its hook lets a command
+run when the script is missing or fails. It names the Python files rather than all of
+`keel/`, because a checkout called `keel` holds Harbor's own config dir and memory link.
+And Bash on a command that names one of those paths: each listed file, any Python file under a `keel/` directory, and
+`keel-house-guard`. Not all of `bin/`: Harbor runs its own `kb` and `keel` from there. The rules use `//**/` forms, as its
+token denies do, so the committed file names no home path. Its other memory files stay
+writable. The same list carries the never-rules' deny rules Bosun's builder has
+(`builderauto.PUSH_DENY`, `VISIBILITY_DENY` and `KILL_DENY`).
+
+**Keel's house guard runs beside the stack guard** (c-813): the second hook of its Bash
+`PreToolUse` group runs `$KEEL_HOME/bin/keel-house-guard` with no card, so its card-free
+part holds for Harbor: a kill by pattern, a push to main, master or next, a visibility
+change ([Houses](20-houses.md), "The never-rules, with or without a card"). `KEEL_HOME` is
+in Harbor's environment (`talker.environment`); a missing script is said on stderr and lets
+the command run, as the stack guard's line does. A push the guard cannot read is refused for
+Harbor too, and that includes a bare `git push` from its run dir, which reads the branch of
+whatever checkout holds it (or nothing). The way through is to name both the repo and the
+branch: `git -C <repo> push origin <branch>`.
 
 **`keel talker start`** stamps the run (`state/talker-started`, which also clears the last
 run's fault), records the user's Remote Control consent in the config dir's `.claude.json`
@@ -100,9 +169,9 @@ the doctor had no talker line, and the log never showed the prompt. Four mechani
 Remote Control pins one session to a working directory on its own backend and reconnects it
 there on every start, so no local file can start a fresh conversation in the same directory.
 A reset is therefore a change of directory. `Paths.cwd` is not fixed: it is the current
-numbered run dir under `talker/home` (`talker/home/<n>`), recorded in the pointer
+numbered run dir under `<install>/talker/home` (`home/<n>`), recorded in the pointer
 file `state/talker-cwd` (`FIRST_RUN` when it is unset). The launchd WorkingDirectory is the
-stable base `talker/home`; `start` sets the claude child's cwd to the numbered run dir,
+stable base `<install>/talker/home`; `start` sets the claude child's cwd to the numbered run dir,
 reading the pointer afresh on every start, so a rotation takes effect on the next restart.
 
 **`keel talker fresh`** rotates by hand: it writes a dated breadcrumb to `state/talker-handoff`,
@@ -189,9 +258,9 @@ refuses ("already being served by another `claude remote-control` instance"), an
 keeps its turns in the remote environment, so the session's local transcript is empty and
 `claude --resume <local uuid>` answers "No conversation found". So `shell` FORKS rather than
 joins: it opens a NEW interactive session in the run dir under the talker's config, memory
-and rules (same board through `kb`, same memory, separate history), by exec-ing plain
-`claude` there. `--print` (or a non-tty stdout) prints the `cd ... && CLAUDE_CONFIG_DIR=...
-claude` incantation instead of exec-ing. It is a thin wrapper: no reimplementation.
+and rules (same board through `kb`, same memory, separate history), by exec-ing
+`claude --permission-mode auto` there. `--print` (or a non-tty stdout) prints the
+`cd ... && CLAUDE_CONFIG_DIR=... claude --permission-mode auto` incantation instead of exec-ing. It is a thin wrapper: no reimplementation.
 
 ## What the server-mode probe settled
 
@@ -214,6 +283,15 @@ Run for real on 2026-09-16 against Claude Code 2.1.273, with no terminal and no 
   to carry and stops the phone spawning a second Harbor in the same directory.
   `--continue` is not used because its roughly four hour window makes an overnight restart
   fail where the plain form does not.
+- **A session takes the mode the server hands it** (c-842, probed 2026-11-02 on 2.1.316).
+  With no flag and no `defaultMode`, the spawned child's arguments name no mode and it runs in
+  `default`: under Harbor's config a plain `kb show` answers "This command requires approval"
+  in `-p`, and asks on the phone. With `remote-control --permission-mode auto` the child
+  carries the flag, and the same `kb show` runs. `--session-id` refuses `--capacity` and
+  `--spawn` when parsing but not `--permission-mode`. A real reattach was run on a scratch
+  session in an old run dir, both `talker.command(<id>)` and the plain form's reconnect: each
+  connected to that session and its child carried `--permission-mode auto`. A phone turn
+  leaves no local transcript, so nothing on this machine can count its prompts.
 - **The one interactive login is the human's.** Seeding the onboarding flags does not
   substitute for a first run: the OAuth token is looked up per config dir, and only an
   interactive run in that config dir binds it, so the first login is a step the user does by hand.
@@ -440,8 +518,8 @@ gateway does not read. Not fixed by c-711.
 its config's `state_dir` (`talker.Paths`): the run-dir pointer `talker-cwd`,
 `talker.session`, `talker-handoff`, `talker.pid`, `logs/talker.log`, the start mark
 `talker-started`, the fault file `talker.fault`, the stamps `talker-memory` and
-`talker-turn`, and its Logins row. Its run dirs (`talker/home/<n>`), its config dir and its
-memory stay with the code. So a talker whose service was installed before c-711, and so ran
+`talker-turn`, and its Logins row. Its config dir stays with the code; its memory is the install's (c-722), and so are its run
+dirs, `<install>/talker/home/<n>` (c-812). So a talker whose service was installed before c-711, and so ran
 on `<checkout>/keel.toml`, changes state folder at its next `keel talker install --load`
 under an install's config: from `<checkout>/state` to the install's `state_dir`. Nothing
 migrates them. Before that one `install --load`, carry the four that hold what a start does
@@ -459,7 +537,7 @@ only the pointer when there is none, the start mark and the pid (`talker.start`)
 file is written when a run faults, and `talker-turn` by the next turn's hook. What skipping
 the copy costs:
 
-- **No pointer: the server starts in run dir 1 under `talker/home`**, whatever number the old pointer had
+- **No pointer: the server starts in run dir 1 under `<install>/talker/home`**, whatever number the old pointer had
   reached (`Paths.run_index`, `FIRST_RUN`). The start is the plain one, which reconnects
   whatever session Remote Control has pinned to that directory (`talker.command`), so an
   old conversation comes back instead of the current one. If run dir 1 was pruned since
@@ -2942,7 +3020,7 @@ The old Harbor-era voice tree is left as it was and nothing here reads it.
 
 ## Where it lives
 
-- `keel/talker.py`, `spaces/harbor/.claude/`, `talker/`, `dev.keel.talker.plist` in `etc/`.
+- `keel/talker.py`, `spaces/harbor/.claude/`, `<install>/talker/` (`memoryroot.talker_home`), `dev.keel.talker.plist` in `etc/`.
 - `voice/harbor_voice/verbs.py` (the phrase table, the id parser, and the connect
   directive), `voice/harbor_voice/harbormsg.py` (the framing the key rides in).
 - `keel/converse.py` (the connected turn, the hold, and the BOARD half of a turn),

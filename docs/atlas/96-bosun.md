@@ -45,8 +45,8 @@ Start and Restart are `claude --bg --name Bosun --remote-control Bosun` in Keel'
 - **the user's interactive permission mode** (`[console] permission_mode`, `auto`), not a house's
   fence: no `--restricted`, no worktree, no `KEEL_CARD`.
 - **its config dir** (the personal space's, `console.SPACE`, `console.config_dir`:
-  Bosun takes that space's deny list and model, since every card it builds is personal), so
-  no work credentials. It does not take the space's `allow` list, which is for that space's
+  Bosun takes that space's deny list and model, since every card it builds is personal; a
+  work card it files is a house's to build, c-842), so no work credentials. It does not take the space's `allow` list, which is for that space's
   houses ([houses](20-houses.md)): the allow rules of its session are its own
   (`console.kb_allow`, `console.builder_allow`, `builder.build_allow`).
 - **settings at `~/.config/keel/credentials/bosun-settings.json`** (0600, beside the shared
@@ -205,14 +205,15 @@ not the user's token on purpose: `human` is the deck's own token, which Bosun ne
 The install's `memory/bosun/` (c-722, "Where the memory lives" below): `MEMORY.md` (the index), `identity.md`, `needs-you.md` (what always goes to
 the user), `authority.md` (what bounds it: the board's refusals, two hooks and the deny rules on
 its tools, said as rules it keeps and not as walls),
-`builder.md` (how it builds, lands and tracks Keel's work, and what it does about a paused
-house), `requests.md` (how a request reaches it and how it takes and ends one), `asks.md`
-(how it asks the user anything), `runbook.md` (where things run, a deploy, the drain, its own
-session). The SessionStart hook prints them on start,
-on resume and after every compaction, so its identity is mechanism rather than a prompt it
-may lose. Each file is headed by its full path, so Bosun knows where its memory is.
-`console.MEMORY_FILES` is the list and its order; `tests/test_console.py` holds the shipped
-template to it. In builder mode Bosun changes them on a personal card, and says in the card
+`builder.md` (how it plans, builds, reviews and lands), `asks.md` (how it asks the user
+anything). The SessionStart hook prints those six on start, on resume and after every
+compaction, so its identity is mechanism rather than a prompt it may lose. Each file is headed
+by its full path, so Bosun knows where its memory is. Two more are pulled, not pushed (c-812):
+`requests.md` (how a request reaches it and how it takes and ends one) and `runbook.md` (this
+machine, a deploy, its own session). The index names each with when to open it: when the user
+says take r-N, and before a deploy, a restart or a question about its own session. The open
+requests are printed above each message anyway. `console.MEMORY_FILES` is the pushed list and
+its order; `tests/test_console.py` holds the shipped template to it. In builder mode Bosun changes them on a personal card, and says in the card
 what the change does to it.
 
 ### Where the memory lives (c-722)
@@ -261,7 +262,8 @@ still read from the checkout.
 `templates/` holds what a NEW install's agents start with, written for any user and no one
 user:
 
-- `templates/memory/bosun/`: the builder's memory, the eight files named above, for the
+- `templates/memory/bosun/`: the builder's memory, the eight files named above (six pushed,
+  two pulled by their index lines), for the
   one builder an install has (so there is no separate in-app file). Since c-734 its
   `builder.md` says to build each card through a builder sub-agent in its own isolated
   worktree with a self-contained brief, Bosun keeping the plan, the review order, the
@@ -593,8 +595,8 @@ Bosun may block a card and repair one, and nothing else.
 | Rule | Where it is enforced |
 |---|---|
 | `kb` verbs: show, list, needs-you, repos, tree, queue, lint, help, console, create, set, stage, approve, note, block, unblock, split, tested; every other verb is refused | `authority.refuse_verb`, from `cli.main` |
-| create only a personal card, only in builder mode; nobody creates in the retired `console` space | `authority.refuse_create`, from `Board.create` |
-| set a field, move a stage, split, note or unblock only a card it builds (a personal card in builder mode), outside a repair | `authority.refuse_set`, `refuse_move`, `refuse_note`, `refuse_unblock` |
+| create a personal card, only in builder mode; the builder in bypass also a work card (c-842, the user's word), on a repo of that space, with no `--new-project`, under no `--parent` and `--from` no card outside work; nobody creates in the retired `console` space | `authority.refuse_create`, `authority.refuse_work_source`, from `Board.create` |
+| set a field, move a stage, split, note or unblock only a card it builds (a personal card in builder mode), outside a repair; the builder in bypass may also set a work card's title, brief, topic, `options.tracker_mode` and `options.design_doc`, and note it unmarked, only while it is at inbox (c-863, the user's word) | `authority.refuse_set`, `refuse_move`, `refuse_note`, `refuse_unblock`; `authority.edits_work` |
 | a block on any card, never marked (`--mark` is the drain's and the review gate's) | `authority.refuse_mark` |
 | a gate only as in "The outcome gate", below: an outcome, in builder mode; a plan gate is the user's | `authority.gate_approval`, from `Board.approve` |
 | its approve carries no words of the user's: a `said` on its gate route is refused | `actions.act_approve` |
@@ -625,7 +627,7 @@ prompt)", never a title or the block's text), then records a `wake` on each card
 wakes it once. At most one wake a pass (`drain.wake_upkeep`): when the user's answers woke Bosun, the
 cards wait for the next pass, since a Bosun just woken is not yet listed as busy. Bosun then
 reads the block and raises an ask naming the card, with what it was denied and what the user can do
-(`bosun/memory/builder.md`, "A paused house"); on a work card that is all it does. No
+(`builder.md` in its memory, `<install>/memory/bosun/`, "A paused house"); on a work card that is all it does. No
 timers: a house that cannot tell it is stuck is Keel's to read from the harness, as the
 permission pause is, or it stays a house-side gap. Until c-593 a card Bosun drove also woke
 it at a staged plan or outcome, a block, a failed resume and the review limit.
@@ -832,7 +834,8 @@ things, and only on personal cards:
   classifier does not stop them. The denies on work credentials, work tools and the shared
   key are unchanged.
 
-Work cards, repairs and the deploy are exactly as they are with the switch off. Turning it
+Work cards, repairs and the deploy are exactly as they are with the switch off, with one
+exception: the builder in bypass may file a work card ("In bypass" below). Turning it
 off (and restarting Bosun, for its settings) leaves Bosun a block and its repairs.
 
 ## The builder
@@ -883,6 +886,8 @@ Every card's worker is Bosun or a house, and the user sees it before it is creat
 | `superuser` | `false` | the legacy superuser (true only in an older checkout's own `keel.toml`); refused on an install |
 | `repos` | `["packs"]` | the repo keys the builder builds: `packs` plus any personal repo the user lists (the import carries keel and harbor, `importconfig.builder`) |
 | `mode` | `"auto"` | `auto`: Claude Code's auto permission mode, its classifier reviews what no rule settled. `bypass`: the superbuilder, Claude Code's `bypassPermissions`, nothing asks or reviews (`builder.PERMISSION_MODES`, `builder.permission_mode`) |
+| `release` | none | the public release checkout, where `make drift` also checks every commit's identity (c-813, "The release identity check" below); read by `tests/publiccheck.py`, not by Keel |
+| `release_email` | none | the one address a release commit's author may carry (its committer may also be GitHub's own `noreply@github.com`) |
 
 **The two forms the user picks from** (c-678, the first-run design's decision `forms`). The
 first run's Choose your builder names the two modes for a person: the **Guide builder** is
@@ -966,13 +971,24 @@ own clone:
   redirect) to a path inside one, is refused; reading there is fine, and a line it cannot parse
   goes on. It is run by the deck's own interpreter by absolute path, so a `python3` missing
   from the hook's PATH cannot make it a non-blocking error.
+- **The house guard, with no card** (`builder.never_hook`, last in its PreToolUse list,
+  c-813): `bin/keel-house-guard`'s card-free part refuses a kill by pattern, a push to main,
+  master or next by any spelling it reads (and one it cannot read), and a visibility change
+  ([Houses](20-houses.md), "The never-rules, with or without a card"). It holds in bypass,
+  where the classifier does not run. It is run by the deck's own interpreter by absolute
+  path, as the live checkout hook is, so an old `python3` on the hook's PATH cannot make it a
+  non-blocking error. Bosun outside builder mode does not carry it yet: `console.settings` is
+  Bosun's own authority, so adding it there is a personal card (c-817).
 - **Deny and allow rules** (`builder.deny_rules`, `builder.build_allow`). Denied: Read on the
   install's `credentials/` and on the user's own secrets (`builder.HOME_SECRETS`: `~/.ssh`,
   `~/.gnupg`, `~/.aws`, `~/.config/gh`, `~/.config/gcloud`, `~/.kube`,
   `~/.docker/config.json`, `~/.git-credentials`, `~/.netrc`, `~/.npmrc`, `~/.pypirc`,
   `~/.claude/.credentials.json`, macOS `~/Library/Keychains`), and
   the pushes it never makes (`builderauto.PUSH_DENY`: force, mirror, delete, a `+` refspec,
-  main, master, next), which match a command's text and so are a speed bump too. Allowed: its
+  main, master, next, and since c-813 their `refs/heads/` spellings), a change of a
+  repository's visibility (`builderauto.VISIBILITY_DENY`, c-813) and a kill by pattern
+  (`builderauto.KILL_DENY`, c-813), which match a command's text and so are a speed bump
+  too. Allowed: its
   board verbs (`kb create`, `set`, `stage`, `block`, `unblock`, `split`) and `keel board push`.
   Its reads of the user's `~/.claude` CLAUDE.md, skills, agents and commands, for the import
   ([onboarding](89-onboarding.md)), are not denied.
@@ -1003,6 +1019,17 @@ own clone:
   actor rules apply as for the superuser Bosun; `keel board push` works as Bosun too
   (`boards.ACTORS` includes `bosun`). Posting an action to the deck's page API is the one
   thing it never does: that acts as the user (a `hard_deny`, and the guideline in its memory).
+- **In bypass it may file a work card** (c-842, the user's word: "if harbor can file work cards,
+  you should be able to too"). Create, and at inbox an edit of its words (below), only in bypass: the Guide builder stays refused.
+  This is one of two places a guard on Bosun was opened, by the user's explicit decision (the other is its edit at inbox, c-863, below). The repo goes
+  through the check every actor's does (`cli.refuse_unknown_repo`), not `[builder] repos`, and
+  `--new-project`, which would skip that check, is refused to it there.
+  The card lands at inbox with `derived.bosun` false, so it is off Bosun's queue, and every
+  other refusal on a work card still holds: it stages, splits and approves nothing there, and no credential moves.
+  While the card is at inbox it may set its title, brief, topic, `options.tracker_mode` and `options.design_doc` and note it, never with a mark (c-863, `authority.edits_work`, both allowlists); `options.base` stays refused (c-718), and once the card leaves inbox it sets and notes nothing there. Its edit of the topic or a tagged option (`tracker_mode`, `design_doc`) there is recorded as the user's stated correction (provenance `stated`, since Bosun edits on the user's word), with the `correct` event signed `bosun`. `authority.refuse_work_source` adds two refusals,
+  for Bosun in work only: no `--parent` (a child would turn the user's card into a tracking
+  card and take its gate) and no `--from` a card outside work (it would inherit a repo the create
+  check does not read).
 - **In bypass it passes its own cards' gates** (`authority.BYPASS`, `builder_bypass` in
   `Config.switches` on an install whose `[builder] mode` is bypass, `Board.bypass`:
   the superbuilder does not stop to ask). `Board._approve_as_bosun` holds it to a
@@ -1080,12 +1107,12 @@ own clone:
   no superuser, a known `[builder] mode` (`auto` or `bypass`; an unknown one is refused with
   the choices), and its clone of each repo (made first by Start where a live checkout is
   there); each refusal is one line with its fix.
-- **Its memory** adds `bosun/memory/in-app.md`, read last, which says what is different for
-  it; the rest of builder.md is the superuser's. It holds the working pattern as guidelines,
-  not mechanism: a branch per card in its clone (`bosun/c-NNN-<slug>`), big plans as tracking
-  cards (`kb split`, or `kb create --parent` and `--after`), subagents for parallel slices
-  each on its own branch with Bosun reviewing the result, never push main, master or next,
-  never post an action to the deck as the user.
+- **Its memory** holds the working pattern as guidelines, not mechanism, in `builder.md`:
+  one branch per card in its own clone, from the repo's integration branch, two or three
+  cards at most per plan, each built whole and reviewed once, a builder sub-agent per card.
+  The push denies (main, master, next, any force) are permission rules, not memory, and
+  never posting to the deck's page API is in `authority.md`. The old `in-app.md`, which overruled
+  the superuser's builder.md, is gone (c-812): one file says how the one builder builds.
 - **The Bosun page badge** (`builder.status`, `modeLine` in `app/ui.console.js`) says
   "Builder, auto mode" or "Builder, bypass" and the repos it builds; it has no sandbox or
   network line.
@@ -1102,6 +1129,21 @@ same day added stays true: the deck's listen backlog ([deck](40-deck.md)), `kb s
 `sync` only when set, and the board
 letting the user or Bosun move an attended planning card back to inbox or assigned
 (`board.QUEUED`, [cards and gates](10-cards-and-gates.md)).
+
+### The release identity check (c-813)
+
+The public release repo's commits carry only the GitHub no-reply address, set with
+`GIT_AUTHOR_*` and `GIT_COMMITTER_*` on the command, never the user's global identity, which
+can be a work address. What holds it is `make drift` in the release checkout: the public check
+(`tests/publiccheck.py`, `identity_findings`) reads `git log --format='%h %ae %ce'` over all of
+HEAD and fails on an author that is not `[builder] release_email`, or a committer that is
+neither it nor GitHub's own `noreply@github.com` (a commit made on GitHub's page names no one;
+it may stand as committer only). It prints the short hash and which side failed, never the
+address. It runs only where the checked tree is `[builder] release`: both keys are the
+install's, read from the `config.toml` `KEEL_CONFIG` names, never in the tree, so keel's own
+drift and a contributor's never run it. It reads what git recorded, whatever made the commit
+(Bosun, a script, an amend, a merge, a hand commit), so the release step is: commit, `make
+drift`, then the user's push.
 
 ## Keel cards on the user's board
 

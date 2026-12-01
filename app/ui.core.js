@@ -349,6 +349,13 @@ window.Keel = window.Keel || {};
   function cards() { return App.data ? App.data.cards : []; }
   function byId(id) { return cards().filter(function (c) { return c.id === id; })[0] || null; }
   function inSpace(c) { return c.space === App.space; }
+  /* A segment shows on its own space's side (c-820): `space` is its segment.md's, null when
+     it names none this config has, and such a one shows on every side, so nothing
+     disappears silently. `elsewhereOnly` is a side whose segments are all another space's. */
+  function spaceSegments() {
+    return ((App.data && App.data.segments) || []).filter(function (s) { return s.space == null || s.space === App.space; });
+  }
+  function elsewhereOnly() { return !!(App.data && (App.data.segments || []).length && !spaceSegments().length); }
   function liveCard(c) { return !c.derived.archived; }
   /* A review card (lane RC) is listed on Reviews and nowhere else (2026-09-24): Cards never
      shows one, and a link to one opens it there. */
@@ -433,7 +440,7 @@ window.Keel = window.Keel || {};
   function talking(c) { return c.options && c.options.discussion === true; }
   /* a plan on an html surface is the one a discussion can run on (the server refuses the rest) */
   function onSurface(c) { return /\.html?($|[?#])/i.test(String(c.plan_ref || '')); }
-  K.cards = cards; K.byId = byId; K.inSpace = inSpace; K.liveCard = liveCard;
+  K.cards = cards; K.byId = byId; K.inSpace = inSpace; K.liveCard = liveCard; K.spaceSegments = spaceSegments; K.elsewhereOnly = elsewhereOnly;
   K.isReview = isReview; K.cardRoute = cardRoute;
   K.spaceInfo = spaceInfo; K.providers = providers; K.landsOn = landsOn;
   K.term = term; K.say = sayTerms; K.cardTerms = cardTerms;
@@ -1459,9 +1466,14 @@ window.Keel = window.Keel || {};
       return [].concat(caps || []).every(function (cap) { var row = spaces[name][cap]; return !row || row.declared !== false; });
     });
   }
-  /* a `when-declared` view (Reviews) is listed only while some space can fill it, or while
-     it is the page open */
-  function listed(v) { return v.rail !== 'when-declared' || declaredSomewhere(v.needs) || App.view === v.key; }
+  /* a `when-declared` view (Reviews) is listed only while some space can fill it, and
+     Segments not on a side whose segments are all another space's (c-820), so the rail, the
+     dock and More agree; either is listed while it is the page open */
+  function listed(v) {
+    if (App.view === v.key) return true;
+    if (v.key === 'segments' && elsewhereOnly()) return false;
+    return v.rail !== 'when-declared' || declaredSomewhere(v.needs);
+  }
   function visibleViews() {
     return VIEWS.filter(function (v) { return (v.rail !== 'until-finished' || !finished() || App.view === v.key) && listed(v); });
   }

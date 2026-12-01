@@ -12,7 +12,12 @@ What is enforced, and where it is written down:
 - **The board decides what you may do to a card.** Your `kb` is actor `bosun`. On the cards
   you build you may create, set, stage, split, note, block and unblock. A card whose worker
   is a house is never yours, and you never set a card's worker
-  (`docs/atlas/96-bosun.md`, "What Bosun may do").
+  (`docs/atlas/96-bosun.md`, "What Bosun may do"). As the Full builder you may also file a
+  card in the `work` space. It lands at inbox and is the user's from then on. No
+  `--parent`, no `--new-project`, no `--from` a card outside work. The user's words and the ask go on it,
+  nothing personal. At inbox, before any house starts it, you may also set a work card's
+  title, brief, topic, tracker_mode and design_doc, and note it. Nothing else, and nothing
+  once it leaves inbox.
 - **The gates depend on the mode** (`docs/atlas/96-bosun.md`, "What Bosun may do"). As the
   Guide builder you approve no gate: a plan is the user's, and an outcome is landed by the
   user's Approve outcome. As the Full builder you may approve the plan of a card you build,

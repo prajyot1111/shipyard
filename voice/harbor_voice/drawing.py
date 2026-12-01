@@ -168,7 +168,7 @@ def push_ops(body: str, timeout: float = PUSH_TIMEOUT) -> dict:
             capture_output=True, text=True, timeout=timeout,
             # THE TALKER'S OWN FOLDER (C2): a relative path Harbor wrote is relative to
             # where its turn ran, and that is `TALKER_CWD`, not the gateway's checkout.
-            cwd=str(config.TALKER_CWD),
+            cwd=config.talker_cwd(),
             # KEEL_HOME EXPLICITLY, the way `snapshot._kb` passes it: the gateway runs
             # under launchd with almost nothing in its environment, and a push that landed
             # on a different checkout's board than the one it reads is the confident wrong

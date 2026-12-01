@@ -683,7 +683,7 @@ def run_turn(line: str, timeout: float, session: str = "",
     clock = {} if clock is None else clock
     clock["spawnAt"] = time.time()
     done = subprocess.run(argv, capture_output=True,
-                          text=True, timeout=timeout, cwd=str(config.TALKER_CWD), env=env)
+                          text=True, timeout=timeout, cwd=config.talker_cwd(), env=env)
     if (done.returncode != 0 and existed is not False
             and LOST_CONVERSATION in (done.stderr or "").lower()):
         # THE SESSION FILE OUTLIVED THE CONVERSATION IT NAMES, and without this every
@@ -706,7 +706,7 @@ def run_turn(line: str, timeout: float, session: str = "",
         clock["retried"] = True
         done = subprocess.run([*turn_command(line, session, False, model), *flags],
                               capture_output=True,
-                              text=True, timeout=left, cwd=str(config.TALKER_CWD),
+                              text=True, timeout=left, cwd=config.talker_cwd(),
                               env=env)
     if done.returncode != 0:
         # ITS OWN LAST LINE, which is where a refusal explains itself. The whole of

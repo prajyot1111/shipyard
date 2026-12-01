@@ -19,7 +19,7 @@
 // Playwright selector. Every step may carry a `label` (the still's file name and the
 // timeline's key) and a `pause` in ms, held after the action so the clip shows its effect.
 //
-// THE TIMELINE IS WHY THIS EXISTS. The edit (c-568's Remotion slice) zooms onto a finding,
+// THE TIMELINE IS WHY THIS EXISTS. A film made over the takes zooms onto a finding,
 // flies a card from one screen to the next, and ripples out from an Approve. Each of those has
 // to land on the element the step touched, not on a pixel somebody guessed from a frame, so
 // after every step the engine measures every named element's box and writes it here, beside
@@ -129,7 +129,7 @@ function step(s, i, names, labels) {
   return out;
 }
 
-// A box, rounded to whole CSS pixels: the edit scales it by the still's scale itself.
+// A box, rounded to whole CSS pixels: a film scales it by the still's scale itself.
 function box(b) {
   if (!b) return null;
   return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) };

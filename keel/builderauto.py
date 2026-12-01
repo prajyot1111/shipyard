@@ -9,8 +9,9 @@ writes what it reads, and the deny rules that hold in either mode:
   credentials, and, since auto mode is the first run's Guide builder (c-678), installing
   software or changing this computer's settings), the built-in soft blocks kept (`soft_deny`: "$defaults") and building in its
   clones allowed (`allow`). Prose, read by the classifier.
-- **The push deny rules** (`push_deny`): the pushes it never makes, as permission deny
-  rules, which run before the classifier and in bypass too.
+- **The push deny rules** (`push_deny`): the pushes it never makes, a change of a
+  repository's visibility and a kill by pattern (c-813), as permission deny rules, which
+  run before the classifier and in bypass too.
 
 The block rides in Bosun's own `--settings` file, not in the config dir's settings.json:
 `claude --settings <file> auto-mode config` lists its entries (2.1.287, 2026-10-03), so the
@@ -27,11 +28,24 @@ DEFAULTS = "$defaults"
 PUSH_DENY = ("Bash(*git*push*--force*)", "Bash(*git*push* -f*)", "Bash(*git*push*--mirror*)",
              "Bash(*git*push*--delete*)", "Bash(*git*push* +*)", "Bash(*git*push* main*)",
              "Bash(*git*push*:main*)", "Bash(*git*push* master*)", "Bash(*git*push*:master*)",
-             "Bash(*git*push* next*)", "Bash(*git*push*:next*)")
+             "Bash(*git*push* next*)", "Bash(*git*push*:next*)",
+             # c-813: the full ref, `git push origin HEAD:refs/heads/main`
+             "Bash(*git*push*refs/heads/main*)", "Bash(*git*push*refs/heads/master*)",
+             "Bash(*git*push*refs/heads/next*)")
+# c-813: a repository's visibility is the user's own act, for every repo. The house guard
+# refuses it (`builder.never_hook`); these hold the plain spellings if that hook fails open.
+# Harbor's committed settings carry the same three.
+VISIBILITY_DENY = ("Bash(*gh*repo*edit*visibility*)", "Bash(*gh*api*visibility*)", "Bash(*gh*api*private*)")
+# c-813: a kill by pattern, its plain spellings (the house guard reads the rest). Harbor's
+# committed settings carry the same, and PUSH_DENY too.
+KILL_DENY = ("Bash(pkill*)", "Bash(killall*)", "Bash(*; pkill*)", "Bash(*; killall*)", "Bash(*&& pkill*)",
+             "Bash(*&& killall*)", "Bash(sudo pkill*)", "Bash(sudo killall*)", "Bash(*xargs*pkill*)",
+             "Bash(*xargs*killall*)")
 
 
 def push_deny() -> list[str]:
-    return list(PUSH_DENY)
+    """The never-rules as deny rules (c-813): the pushes, a visibility change, a pattern kill."""
+    return list(PUSH_DENY) + list(VISIBILITY_DENY) + list(KILL_DENY)
 
 
 def environment(clones: Path, repos: list[str], live: list[Path]) -> list[str]:

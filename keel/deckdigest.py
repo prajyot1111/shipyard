@@ -216,7 +216,7 @@ def _space_routes(cards: list, space: str) -> dict:
 
 
 def _segment_rows(state: dict) -> list:
-    """Name and headline. The headline is the segment's own first tile, label and value,
+    """Name, headline and space (None for every space, c-820). The headline is the segment's own first tile, label and value,
     which is what the deck's card shows at a glance; for a segment never fetched, the
     state's own words for that (`deckstate.segment_entry`, c-742)."""
     rows = []
@@ -225,7 +225,7 @@ def _segment_rows(state: dict) -> list:
         first = tiles[0] if tiles else {}
         headline = " ".join(str(part) for part in (first.get("label"), first.get("value")) if part)
         headline = headline or entry.get("fetch_said") or ""
-        rows.append({"name": entry.get("name") or "", "headline": headline})
+        rows.append({"name": entry.get("name") or "", "headline": headline, "space": entry.get("space")})
     return rows
 
 
@@ -466,7 +466,9 @@ def section_rows(doc: dict, section: str, space: str = "") -> list:
     if section in PROVIDER_ROUTES:
         return provider_rows(doc, section, space)
     if section == "segments":
-        return list(doc.get("segments") or [])
+        # c-820: a segment of another space is not this one's; one with no space is every one's
+        return [row for row in doc.get("segments") or []
+                if not space or row.get("space") is None or row.get("space") == space]
     if section == "bosun":
         return [dict(row, choices=" / ".join(row.get("options") or []))
                 for row in (doc.get("bosun") or {}).get("asks") or []]
